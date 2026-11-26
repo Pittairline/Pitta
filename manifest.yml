@@ -1,0 +1,21 @@
+---
+name: Pitta
+# The version is passed in by the build (yak build --version) from <Version> in Pitta.csproj.
+version: $version
+authors:
+- Luis Pitterlein
+description: >
+  Image-to-plot toolkit for Grasshopper. Load, sample and dither images
+  (Bayer, Floyd-Steinberg, Atkinson, Jarvis-Judice-Ninke), create halftone
+  geometry, turn images into pen-plotter strokes, optimise the drawing path
+  and export G-code. Also contains experimental tools for casting draft
+  analysis, fast marching and streamlines on surfaces.
+  Beta release - feedback and contact: luis@pitterlein.de
+url: https://github.com/Pittairline/Pitta
+keywords:
+- dithering
+- halftone
+- image
+- plotter
+- penplotter
+- gcode

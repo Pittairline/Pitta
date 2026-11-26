@@ -1,43 +1,48 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
-	
+
   <PropertyGroup>
     <!-- Select the framework(s) you wish to target.
         Rhino 6: net45
         Rhino 7: net48
         Rhino 8 Windows: net48, net7.0, net7.0-windows, net7.0-windows10.0.22000.0, etc
         Rhino 8 Mac: net7.0, net7.0-macos, net7.0-macos12.0, etc
+        The beta is Windows-only. Add net7.0 back (and set YakPlatform to 'any') for macOS.
     -->
-    <TargetFrameworks>net7.0-windows;net7.0;net48</TargetFrameworks>
+    <TargetFrameworks>net7.0-windows;net48</TargetFrameworks>
     <EnableDynamicLoading>true</EnableDynamicLoading>
     <TargetExt>.gha</TargetExt>
     <NoWarn>NU1701;NETSDK1086</NoWarn>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
   </PropertyGroup>
-  
+
   <PropertyGroup>
-    <!-- Specifies information for Assembly and Yak -->
-    <Version>1.0</Version>
+    <!-- Specifies information for Assembly and Yak.
+         <Version> is the single source of the version number: it is used for the assembly,
+         shown in Grasshopper and passed to `yak build` for the package. -->
+    <Version>0.1.0-beta</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Title>Pitta</Title>
-    <Company>Pitta Authors</Company>
-    <Description>Description of Pitta</Description>
+    <Authors>Luis Pitterlein</Authors>
+    <Company>Luis Pitterlein</Company>
+    <Description>Image-to-plot toolkit for Grasshopper: dithering, halftoning, image sampling, pen-plotter path optimisation and G-code export.</Description>
+    <RepositoryUrl>https://github.com/Pittairline/Pitta</RepositoryUrl>
     <BaseOutputPath>C:\Users\luis\AppData\Roaming\Grasshopper\Libraries</BaseOutputPath>
   </PropertyGroup>
-  
+
   <ItemGroup>
     <PackageReference Include="Grasshopper" Version="8.0.23304.9001" ExcludeAssets="runtime" />
-    <PackageReference Include="OasysGH" Version="1.2.5" />
   </ItemGroup>
-  
+
   <!-- For Windows only builds -->
   <PropertyGroup Condition="$(TargetFramework.Contains('-windows')) or $(TargetFramework.StartsWith('net4'))">
     <UseWindowsForms>true</UseWindowsForms>
   </PropertyGroup>
 
-  <!-- Reference WinForms for .NET 7.0 on macOS -->
+  <!-- Reference WinForms for .NET 7.0 on macOS (only used if a net7.0 target is added back) -->
   <ItemGroup Condition="!($(TargetFramework.Contains('-windows')) or $(TargetFramework.StartsWith('net4')))">
     <!-- Rhino 8.11 and later you can use this -->
     <!-- <FrameworkReference Include="Microsoft.WindowsDesktop.App.WindowsForms" /> -->
-    
+
     <!-- Rhino 8.10 and earlier -->
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net48" Version="1.0.3" ExcludeAssets="all" GeneratePathProperty="true" />
     <Reference Include="$(PkgMicrosoft_NETFramework_ReferenceAssemblies_net48)\build\.NETFramework\v4.8\System.Windows.Forms.dll" Private="False" />
@@ -56,25 +61,45 @@
       <LastGenOutput>Resources.Designer.cs</LastGenOutput>
     </EmbeddedResource>
   </ItemGroup>
+  <ItemGroup>
+    <None Include="manifest.yml" />
+  </ItemGroup>
 
   <Target Name="BuildYakPackage" AfterTargets="DispatchToInnerBuilds">
     <PropertyGroup>
       <YakExecutable Condition="$(YakExecutable) == '' and $([MSBuild]::IsOSPlatform(windows)) and Exists('C:\Program Files\Rhino 8\System\Yak.exe')">C:\Program Files\Rhino 8\System\Yak.exe</YakExecutable>
       <YakExecutable Condition="$(YakExecutable) == '' and $([MSBuild]::IsOSPlatform(macos)) and Exists('/Applications/Rhino 8.app/Contents/Resources/bin/yak')">/Applications/Rhino 8.app/Contents/Resources/bin/yak</YakExecutable>
-      
+
       <BuildYakPackage Condition="$(BuildYakPackage) == '' and $(YakExecutable) != '' and Exists($(YakExecutable))">True</BuildYakPackage>
+
+      <!-- 'win' while the beta is Windows-only; 'any' once macOS is supported. -->
+      <YakPlatform Condition="$(YakPlatform) == ''">win</YakPlatform>
+
+      <!-- The package is built from a clean staging folder, so leftover files in the
+           output folder (old builds, .pdb files) never end up in the .yak. -->
+      <YakStageDir>$(MSBuildProjectDirectory)\obj\yak\$(Configuration)\</YakStageDir>
     </PropertyGroup>
-    
+
     <Warning Text="Could not find Yak executable" Condition="$(YakExecutable) == ''" />
 
     <ItemGroup>
       <YakPackagesToDelete Include="$(OutputPath)\*.yak;$(OutputPath)\**\manifest.yml" />
+      <YakTargetFramework Include="$(TargetFrameworks)" />
     </ItemGroup>
-    
+
     <Delete Files="@(YakPackagesToDelete)" />
 
-    <Exec Command="&quot;$(YakExecutable)&quot; spec" WorkingDirectory="$(OutputPath)" Condition="$(BuildYakPackage) == 'True'" />
-    <Exec Command="&quot;$(YakExecutable)&quot; build" WorkingDirectory="$(OutputPath)" Condition="$(BuildYakPackage) == 'True'" />
+    <RemoveDir Directories="$(YakStageDir)" Condition="$(BuildYakPackage) == 'True'" />
+    <Copy SourceFiles="@(YakTargetFramework->'$(OutputPath)%(Identity)\$(AssemblyName)$(TargetExt)')" DestinationFiles="@(YakTargetFramework->'$(YakStageDir)%(Identity)\$(AssemblyName)$(TargetExt)')" Condition="$(BuildYakPackage) == 'True'" />
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\manifest.yml" DestinationFolder="$(YakStageDir)" Condition="$(BuildYakPackage) == 'True'" />
+
+    <Exec Command="&quot;$(YakExecutable)&quot; build --platform $(YakPlatform) --version $(Version)" WorkingDirectory="$(YakStageDir)" Condition="$(BuildYakPackage) == 'True'" />
+
+    <ItemGroup>
+      <YakPackage Include="$(YakStageDir)*.yak" />
+    </ItemGroup>
+    <Copy SourceFiles="@(YakPackage)" DestinationFolder="$(OutputPath)" Condition="$(BuildYakPackage) == 'True'" />
+    <Message Importance="high" Text="Yak package: @(YakPackage->'$(OutputPath)%(Filename)%(Extension)')" Condition="$(BuildYakPackage) == 'True'" />
 
   </Target>
 

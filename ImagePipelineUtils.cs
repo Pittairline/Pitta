@@ -58,45 +58,34 @@ namespace Pitta
             return new List<Eto.Drawing.Color> { Eto.Drawing.Colors.Black, Eto.Drawing.Colors.White };
         }
 
-        // 4. Handles rapid scaling via Eto Graphics
+        // 4. Handles rapid scaling via Eto Graphics.
+        // Always returns a new 32bpp bitmap (also when scale >= 1), so the pixel loops
+        // downstream can rely on a 4-bytes-per-pixel layout whatever format the input had
+        // (e.g. 24-bit JPEGs). Upscaling is not supported; scale is capped at 1.
         public static Eto.Drawing.Bitmap ScaleBitmap(Eto.Drawing.Bitmap inputBmp, double scale)
         {
-            if (scale >= 1.0) return new Eto.Drawing.Bitmap(inputBmp); // No scaling needed, return clone
+            double s = Math.Min(1.0, scale);
 
-            int newWidth = Math.Max(1, (int)(inputBmp.Width * scale));
-            int newHeight = Math.Max(1, (int)(inputBmp.Height * scale));
+            int newWidth = Math.Max(1, (int)(inputBmp.Width * s));
+            int newHeight = Math.Max(1, (int)(inputBmp.Height * s));
 
             Eto.Drawing.Bitmap scaledBmp = new Eto.Drawing.Bitmap(newWidth, newHeight, Eto.Drawing.PixelFormat.Format32bppRgba);
             using (var graphics = new Eto.Drawing.Graphics(scaledBmp))
             {
-                graphics.ImageInterpolation = Eto.Drawing.ImageInterpolation.Low;
+                graphics.ImageInterpolation = s < 1.0 ? Eto.Drawing.ImageInterpolation.Low : Eto.Drawing.ImageInterpolation.None;
                 graphics.DrawImage(inputBmp, new Eto.Drawing.RectangleF(0, 0, newWidth, newHeight));
             }
             return scaledBmp;
         }
-        
-        // 5. Returns closest color in "cubic" RGB space
-        public static Eto.Drawing.Color GetNearestColorEto(int r, int g, int b, List<Eto.Drawing.Color> palette)
+
+        // 4b. Guards the pixel loops, which assume 4 bytes per pixel.
+        public static void EnsureFourBytesPerPixel(Eto.Drawing.BitmapData data)
         {
-            float minDistance = float.MaxValue;
-            Eto.Drawing.Color nearest = palette[0];
-
-            // Check Euclidean distance against normalized Eto colors (0.0f - 1.0f range)
-            foreach (var color in palette)
-            {
-                float dr = (color.R * 255f) - r;
-                float dg = (color.G * 255f) - g;
-                float db = (color.B * 255f) - b;
-                float distance = (dr * dr) + (dg * dg) + (db * db);
-
-                if (distance < minDistance)
-                {
-                    minDistance = distance;
-                    nearest = color;
-                }
-            }
-            return nearest;
+            if (data.BytesPerPixel != 4)
+                throw new InvalidOperationException($"Expected a 32-bit image but got {data.BytesPerPixel * 8}-bit pixel data.");
         }
+        
+        // 5. Nearest-colour lookup lives in Algorithms/PaletteLookup.cs
         public static int Clamp(int value)
         {
             if (value < 0) return 0;

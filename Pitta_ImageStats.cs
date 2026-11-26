@@ -13,7 +13,7 @@ namespace Pitta
         /// Initializes a new instance of the Pitta_ImageStats class.
         /// </summary>
         public Pitta_ImageStats()
-          : base("Pitta_ImageStats", "ImgStats",
+          : base("Image Stats", "ImgStats",
               "Outputs the statistics of a given image, including dimensions, total pixels, and aspect ratio.",
               "Pitta", "Utility")
         {

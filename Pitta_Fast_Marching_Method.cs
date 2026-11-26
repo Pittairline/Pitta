@@ -11,9 +11,10 @@ namespace Pitta
     {
         public Pitta_Fast_Marching_Method()
           : base("Fast Marching Method", "FMM",
-              "Simulates wave propagation using an image as a speed map.",
-              "Pitta", "Simulation")
+              "EXPERIMENTAL: Simulates wave propagation using an image as a speed map.",
+              "Pitta", "Experimental")
         {
+            Message = "Experimental";
         }
 
         protected override void RegisterInputParams(GH_Component.GH_InputParamManager pManager)
@@ -29,7 +30,7 @@ namespace Pitta
         {
             pManager.AddMeshParameter("Time Mesh", "TM", "Topographic grid mesh where Z = arrival time", GH_ParamAccess.item);
             pManager.AddCurveParameter("Contours", "C", "Extracted isocontours representing the wavefronts", GH_ParamAccess.list);
-            pManager.AddPointParameter("Normalized Points", "NP", "Grid points normalized to domain 0.0 to 1.0", GH_ParamAccess.list);
+            pManager.AddPointParameter("Normalized Points", "NP", "Grid points normalized to domain 0.0 to 1.0: X and Y are the position across the grid, Z is the arrival time (0 = seed, 1 = latest arrival)", GH_ParamAccess.list);
         }
 
         protected override void SolveInstance(IGH_DataAccess DA)
@@ -77,29 +78,31 @@ namespace Pitta
             double startX = boundary.X.Min;
             double startY = boundary.Y.Min;
 
-            // Cost Map (Speeds)
+            // Cost Map (Speeds). The image is locked once and only the grid samples are read.
             double[] speeds = new double[nx * ny];
-            for (int j = 0; j < ny; j++)
+            using (var pixels = new PixelReader(etoBmp))
             {
-                for (int i = 0; i < nx; i++)
+                for (int j = 0; j < ny; j++)
                 {
-                    double u = (nx > 1) ? (double)i / (nx - 1) : 0;
-                    double v = (ny > 1) ? (double)j / (ny - 1) : 0;
-                    
-                    int px = (int)(u * (etoBmp.Width - 1));
-                    int py = (int)((1.0 - v) * (etoBmp.Height - 1)); // Flipped V to avoid mirroring
-                    
-                    // Clamp to safe indices
-                    px = Math.Max(0, Math.Min(etoBmp.Width - 1, px));
-                    py = Math.Max(0, Math.Min(etoBmp.Height - 1, py));
+                    for (int i = 0; i < nx; i++)
+                    {
+                        double u = (nx > 1) ? (double)i / (nx - 1) : 0;
+                        double v = (ny > 1) ? (double)j / (ny - 1) : 0;
 
-                    // Use GetPixel to evaluate color
-                    var color = etoBmp.GetPixel(px, py);
-                    double brightness = (color.R + color.G + color.B) / 3.0;
-                    
-                    // Epsilon for black pixels to avoid infinite arrival times. Raised to 0.1 to lower penalty.
-                    double speed = Math.Max(brightness, 0.1);
-                    speeds[j * nx + i] = speed;
+                        int px = (int)(u * (pixels.Width - 1));
+                        int py = (int)((1.0 - v) * (pixels.Height - 1)); // Flipped V to avoid mirroring
+
+                        // Clamp to safe indices
+                        px = Math.Max(0, Math.Min(pixels.Width - 1, px));
+                        py = Math.Max(0, Math.Min(pixels.Height - 1, py));
+
+                        var color = pixels.GetPixel(px, py);
+                        double brightness = (color.R + color.G + color.B) / 3.0;
+
+                        // Epsilon for black pixels to avoid infinite arrival times. Raised to 0.1 to lower penalty.
+                        double speed = Math.Max(brightness, 0.1);
+                        speeds[j * nx + i] = speed;
+                    }
                 }
             }
 
@@ -255,7 +258,7 @@ namespace Pitta
                 Point3d contourStart = boundary.Plane.Origin + boundary.Plane.ZAxis * zStart;
                 Point3d contourEnd = boundary.Plane.Origin + boundary.Plane.ZAxis * zEnd;
 
-                var contourCurves = Mesh.CreateContourCurves(mesh, contourStart, contourEnd, contourStep);
+                var contourCurves = Mesh.CreateContourCurves(mesh, contourStart, contourEnd, contourStep, DocumentTolerance());
                 if (contourCurves != null)
                 {
                     foreach (var c in contourCurves)
@@ -280,12 +283,11 @@ namespace Pitta
                     double t = arrivalTimes[idx];
                     if (t == double.MaxValue) t = maxTime;
 
+                    // Unit-cube coordinates, matching how the speed map samples the image
+                    double normX = (double)i / (nx - 1);
+                    double normY = (double)j / (ny - 1);
                     double normZ = (t - minTime) / timeRange;
-                    double localX = startX + i * cellSize;
-                    double localY = startY + j * cellSize;
-                    Point3d pt = boundary.Plane.PointAt(localX, localY);
-                    pt += boundary.Plane.ZAxis * normZ;
-                    normalizedPts.Add(pt);
+                    normalizedPts.Add(new Point3d(normX, normY, normZ));
                 }
             }
 

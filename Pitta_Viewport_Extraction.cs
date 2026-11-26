@@ -1,15 +1,13 @@
 using System;
-using System.Collections.Generic;
 
 using Grasshopper.Kernel;
-using Rhino.Geometry;
 
 namespace Pitta
 {
-    public class Pitta_Viewport_Extraction : GH_Component
+    public class Pitta_Viewport_Extraction : ImageOutputComponent
     {
         /// <summary>
-        /// Initializes a new instance of the MyComponent1 class.
+        /// Initializes a new instance of the Pitta_Viewport_Extraction class.
         /// </summary>
         public Pitta_Viewport_Extraction()
           : base("Extract Viewport Image", "ExtractView",
@@ -23,11 +21,9 @@ namespace Pitta
         /// </summary>
         protected override void RegisterInputParams(GH_Component.GH_InputParamManager pManager)
         {
-            pManager.AddBooleanParameter("Run", "Run", "Boolean Input to extract the current view. Use a button to trigger", GH_ParamAccess.item);
+            pManager.AddBooleanParameter("Run", "Run", "Set to true to extract the current view. Use a button to trigger", GH_ParamAccess.item, false);
             pManager.AddTextParameter("Viewport Name", "VN", "The exact Name of the viewport. If omitted, Active Viewport will be used", GH_ParamAccess.item);
             pManager[1].Optional = true;
-            pManager.AddBooleanParameter("Eto/System", "E/S", "Boolean to change from Eto to System Output, Eto (False) is Standard", GH_ParamAccess.item, false);
-            pManager[2].Optional = true;
         }
 
         /// <summary>
@@ -35,7 +31,7 @@ namespace Pitta
         /// </summary>
         protected override void RegisterOutputParams(GH_Component.GH_OutputParamManager pManager)
         {
-            pManager.AddGenericParameter("Image", "Image", "The output Image, by Default as Eto.Drawing.Bitmap", GH_ParamAccess.item);
+            pManager.AddGenericParameter("Image", "Img", "The captured viewport image." + ImageOutputNote, GH_ParamAccess.item);
         }
 
         /// <summary>
@@ -45,25 +41,23 @@ namespace Pitta
         protected override void SolveInstance(IGH_DataAccess DA)
         {
             bool run = false;
-            if (!DA.GetData(0, ref run) || !run)
+            DA.GetData(0, ref run);
+            if (!run)
                 return;
 
             string viewportName = string.Empty;
             DA.GetData(1, ref viewportName);
 
-            bool systemOutput = false;
-            DA.GetData(2, ref systemOutput);
-
-            Rhino.Display.RhinoView view = null;
-
-            if (string.IsNullOrEmpty(viewportName))
+            Rhino.RhinoDoc doc = Rhino.RhinoDoc.ActiveDoc;
+            if (doc == null)
             {
-                view = Rhino.RhinoDoc.ActiveDoc.Views.ActiveView;
+                AddRuntimeMessage(GH_RuntimeMessageLevel.Error, "No active Rhino document.");
+                return;
             }
-            else
-            {
-                view = Rhino.RhinoDoc.ActiveDoc.Views.Find(viewportName, false);
-            }
+
+            Rhino.Display.RhinoView view = string.IsNullOrEmpty(viewportName)
+                ? doc.Views.ActiveView
+                : doc.Views.Find(viewportName, false);
 
             if (view == null)
             {
@@ -75,15 +69,7 @@ namespace Pitta
 
             if (sysBmp != null)
             {
-                if (systemOutput)
-                {
-                    DA.SetData(0, sysBmp);
-                }
-                else
-                {
-                    var etoBmp = Rhino.UI.EtoExtensions.ToEto(sysBmp);
-                    DA.SetData(0, etoBmp);
-                }
+                SetImageOutput(DA, 0, sysBmp);
             }
             else
             {

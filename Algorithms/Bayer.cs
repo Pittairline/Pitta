@@ -12,6 +12,7 @@ namespace Pitta.Algorithms
         {
             int[,] bayer = GenerateBayerMatrix(dim);
             float nSquared = dim * dim;
+            var lookup = new PaletteLookup(palette);
 
             // Precompute threshold map normalized between -0.5 and 0.5
             float[,] thresholds = new float[dim, dim];
@@ -31,14 +32,16 @@ namespace Pitta.Algorithms
             using (var srcData = bmp.Lock())
             using (var dstData = result.Lock())
             {
+                ImagePipelineUtils.EnsureFourBytesPerPixel(srcData);
+                ImagePipelineUtils.EnsureFourBytesPerPixel(dstData);
+
                 int srcStride = srcData.ScanWidth;
                 int dstStride = dstData.ScanWidth;
 
-                int bytes = srcStride * h;
-                byte[] srcValues = new byte[bytes];
-                byte[] dstValues = new byte[bytes];
+                byte[] srcValues = new byte[srcStride * h];
+                byte[] dstValues = new byte[dstStride * h];
 
-                System.Runtime.InteropServices.Marshal.Copy(srcData.Data, srcValues, 0, bytes);
+                System.Runtime.InteropServices.Marshal.Copy(srcData.Data, srcValues, 0, srcValues.Length);
 
                 float spread = 255.0f / Math.Max(1, palette.Count - 1);
 
@@ -62,16 +65,17 @@ namespace Pitta.Algorithms
                         int newB = ImagePipelineUtils.Clamp((int)(b + threshold));
 
                         // Find closest color in the palette
-                        Eto.Drawing.Color nearest = ImagePipelineUtils.GetNearestColorEto(newR, newG, newB, palette);
+                        int p = lookup.Nearest(newR, newG, newB);
 
-                        dstValues[index] = (byte)(nearest.B * 255);       // Write Blue to Index 0
-                        dstValues[index + 1] = (byte)(nearest.G * 255);   // Write Green to Index 1
-                        dstValues[index + 2] = (byte)(nearest.R * 255);   // Write Red to Index 2
-                        dstValues[index + 3] = a;                         // Write Alpha to Index 3, Maintaining Input
+                        int dstIndex = (y * dstStride) + (x * 4);
+                        dstValues[dstIndex] = lookup.B[p];       // Write Blue to Index 0
+                        dstValues[dstIndex + 1] = lookup.G[p];   // Write Green to Index 1
+                        dstValues[dstIndex + 2] = lookup.R[p];   // Write Red to Index 2
+                        dstValues[dstIndex + 3] = a;                         // Write Alpha to Index 3, Maintaining Input
                     }
                 }
 
-                System.Runtime.InteropServices.Marshal.Copy(dstValues, 0, dstData.Data, bytes);
+                System.Runtime.InteropServices.Marshal.Copy(dstValues, 0, dstData.Data, dstValues.Length);
             }
 
             return result;

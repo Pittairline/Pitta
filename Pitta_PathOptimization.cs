@@ -19,8 +19,8 @@ namespace Pitta
         protected override void RegisterInputParams(GH_Component.GH_InputParamManager pManager)
         {
             pManager.AddCurveParameter("Lines", "L", "The raw, unoptimized geometry you want to plot.", GH_ParamAccess.list);
-            pManager.AddNumberParameter("GridSize", "S", "The physical dimension of your spatial bins.", GH_ParamAccess.item);
-            pManager.AddBooleanParameter("AllowFlipping", "F", "True prioritizes pure speed. False preserves original stroke direction.", GH_ParamAccess.item);
+            pManager.AddNumberParameter("GridSize", "S", "The physical dimension of your spatial bins.", GH_ParamAccess.item, 10.0);
+            pManager.AddBooleanParameter("AllowFlipping", "F", "True prioritizes pure speed. False preserves original stroke direction.", GH_ParamAccess.item, true);
             pManager.AddPointParameter("StartLocation", "P", "The physical home or start position of your plotter head.", GH_ParamAccess.item, Point3d.Origin);
         }
 

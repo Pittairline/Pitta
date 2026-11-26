@@ -5,14 +5,14 @@ using Grasshopper.Kernel;
 
 namespace Pitta
 {
-    public class Pitta_LoadImage : GH_Component
+    public class Pitta_LoadImage : ImageOutputComponent
     {
         /// <summary>
         /// Initializes a new instance of the Pitta_LoadImage class.
         /// </summary>
         public Pitta_LoadImage()
-          : base("Pitta_LoadImage", "LoadImg",
-              "Loads an image from a file path and outputs it as both System and Eto Data Objects.",
+          : base("Load Image", "LoadImg",
+              "Loads an image from a file path.",
               "Pitta", "Utility")
         {
         }
@@ -30,8 +30,7 @@ namespace Pitta
         /// </summary>
         protected override void RegisterOutputParams(GH_Component.GH_OutputParamManager pManager)
         {
-            pManager.AddGenericParameter("System Bitmap", "Sys", "Loaded image as System.Drawing.Bitmap", GH_ParamAccess.item);
-            pManager.AddGenericParameter("Eto Bitmap", "Eto", "Loaded image as Eto.Drawing.Bitmap", GH_ParamAccess.item);
+            pManager.AddGenericParameter("Image", "Img", "The loaded image." + ImageOutputNote, GH_ParamAccess.item);
         }
 
         /// <summary>
@@ -51,21 +50,22 @@ namespace Pitta
 
             try
             {
-                // Loading System.Drawing.Bitmap without locking the file
-                System.Drawing.Bitmap sysBmp = null;
-                using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read))
+                if (OutputSystemBitmap)
                 {
+                    // Loading System.Drawing.Bitmap without locking the file
+                    System.Drawing.Bitmap sysBmp;
+                    using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read))
                     using (var tempBmp = new System.Drawing.Bitmap(fs))
                     {
                         sysBmp = new System.Drawing.Bitmap(tempBmp);
                     }
+                    SetImageOutput(DA, 0, sysBmp);
                 }
-
-                // Loading Eto.Drawing.Bitmap natively
-                Eto.Drawing.Bitmap etoBmp = new Eto.Drawing.Bitmap(path);
-
-                DA.SetData(0, sysBmp);
-                DA.SetData(1, etoBmp);
+                else
+                {
+                    // Loading Eto.Drawing.Bitmap natively
+                    SetImageOutput(DA, 0, new Eto.Drawing.Bitmap(path));
+                }
             }
             catch (Exception ex)
             {
