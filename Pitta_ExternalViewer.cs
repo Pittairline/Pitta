@@ -46,7 +46,7 @@ namespace Pitta
             if (!DA.GetData(0, ref run)) return;
             if (!DA.GetData(1, ref bitmapWrapper)) return;
 
-            bool isWindowOpen = _viewerWindow != null && !_viewerWindow.IsDisposed;
+            bool isWindowOpen = IsOpen(_viewerWindow);
 
             // Do nothing if we aren't instructed to run and the window is already closed
             if (!run && !isWindowOpen)
@@ -66,7 +66,7 @@ namespace Pitta
 
                 Rhino.RhinoApp.InvokeOnUiThread((Action)(() =>
                 {
-                    if (_viewerWindow == null || _viewerWindow.IsDisposed)
+                    if (!IsOpen(_viewerWindow))
                     {
                         if (run)
                         {
@@ -94,6 +94,46 @@ namespace Pitta
                 }));
             }
         }
+
+        /// <summary>
+        /// Closes the viewer window when the component is deleted from the canvas.
+        /// </summary>
+        public override void RemovedFromDocument(GH_Document document)
+        {
+            CloseViewer();
+            base.RemovedFromDocument(document);
+        }
+
+        /// <summary>
+        /// Closes the viewer window when the Grasshopper document that owns the component is closed.
+        /// </summary>
+        public override void DocumentContextChanged(GH_Document document, GH_DocumentContext context)
+        {
+            if (context == GH_DocumentContext.Close)
+            {
+                CloseViewer();
+            }
+            base.DocumentContextChanged(document, context);
+        }
+
+        private void CloseViewer()
+        {
+            ViewerWindow window = _viewerWindow;
+            _viewerWindow = null;
+            if (window == null) return;
+
+            Rhino.RhinoApp.InvokeOnUiThread((Action)(() =>
+            {
+                if (IsOpen(window))
+                {
+                    window.Close();
+                }
+            }));
+        }
+
+        // Eto does not dispose a Form when it is closed, so IsDisposed alone cannot tell
+        // whether the user closed the window; the window records that itself.
+        private static bool IsOpen(ViewerWindow window) => window != null && !window.IsDisposed && !window.IsClosed;
 
         /// <summary>
         /// Provides an Icon for the component.
@@ -262,8 +302,12 @@ namespace Pitta
                 }
             }
 
+            /// <summary>True once the window has been closed (by the user or by the component).</summary>
+            public bool IsClosed { get; private set; }
+
             protected override void OnClosed(EventArgs e)
             {
+                IsClosed = true;
                 if (_currentImage != null)
                 {
                     _currentImage.Dispose();

@@ -85,28 +85,7 @@ namespace Pitta
                 throw new InvalidOperationException($"Expected a 32-bit image but got {data.BytesPerPixel * 8}-bit pixel data.");
         }
         
-        // 5. Returns closest color in "cubic" RGB space
-        public static Eto.Drawing.Color GetNearestColorEto(int r, int g, int b, List<Eto.Drawing.Color> palette)
-        {
-            float minDistance = float.MaxValue;
-            Eto.Drawing.Color nearest = palette[0];
-
-            // Check Euclidean distance against normalized Eto colors (0.0f - 1.0f range)
-            foreach (var color in palette)
-            {
-                float dr = (color.R * 255f) - r;
-                float dg = (color.G * 255f) - g;
-                float db = (color.B * 255f) - b;
-                float distance = (dr * dr) + (dg * dg) + (db * db);
-
-                if (distance < minDistance)
-                {
-                    minDistance = distance;
-                    nearest = color;
-                }
-            }
-            return nearest;
-        }
+        // 5. Nearest-colour lookup lives in Algorithms/PaletteLookup.cs
         public static int Clamp(int value)
         {
             if (value < 0) return 0;

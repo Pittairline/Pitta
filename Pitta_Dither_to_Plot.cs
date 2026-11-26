@@ -84,13 +84,16 @@ namespace Pitta
             Dictionary<int, int> colorMap = new Dictionary<int, int>();
             List<System.Drawing.Color> uniqueColors = new List<System.Drawing.Color>();
 
+            // Read all pixels in one locked pass (Bitmap.GetPixel would lock the image per pixel)
             System.Drawing.Color[,] pixelColors = new System.Drawing.Color[w, h];
-            for (int x = 0; x < w; x++)
+            using (var pixels = new PixelReader(inputBmp))
             {
                 for (int y = 0; y < h; y++)
                 {
-                    var pc = inputBmp.GetPixel(x, y);
-                    pixelColors[x, y] = System.Drawing.Color.FromArgb((int)(pc.A * 255), (int)(pc.R * 255), (int)(pc.G * 255), (int)(pc.B * 255));
+                    for (int x = 0; x < w; x++)
+                    {
+                        pixelColors[x, y] = pixels.GetSystemColor(x, y);
+                    }
                 }
             }
 

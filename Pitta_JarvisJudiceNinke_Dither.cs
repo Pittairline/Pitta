@@ -79,7 +79,7 @@ namespace Pitta
             Eto.Drawing.Bitmap ditheredEtoBmp;
             using (Eto.Drawing.Bitmap scaledBmp = ImagePipelineUtils.ScaleBitmap(inputBmp, scale))
             {
-                ditheredEtoBmp = JarvisJudiceNinke.ProcessJJNDitheringEto(scaledBmp, palette);
+                ditheredEtoBmp = ErrorDiffusion.Process(scaledBmp, palette, DiffusionKernel.JarvisJudiceNinke);
             }
 
             // 4. Output (Eto by default, System.Drawing via the right-click menu)

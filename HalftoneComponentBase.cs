@@ -148,14 +148,33 @@ namespace Pitta
 
             int totalCells = resolutionX * resolutionY;
 
-            // Cache pixel colors
-            System.Drawing.Color[,] pixelColors = new System.Drawing.Color[w, h];
-            for (int x = 0; x < w; x++)
+            // Cell centre in plane coordinates
+            void CellCenter(int i, int j, out double lx, out double ly)
             {
-                for (int y = 0; y < h; y++)
+                lx = x0 + (i * dx) + (dx * 0.5);
+                ly = y0 + (j * dy) + (dy * 0.5);
+                if (cellType == CellHexagon && j % 2 != 0) lx += dx * 0.5;
+            }
+
+            // Sample the image once per cell. This runs sequentially because the pixel reader is
+            // not thread-safe, and only reads the pixels that are actually used.
+            System.Drawing.Color[] cellSourceColors = new System.Drawing.Color[totalCells];
+            using (var pixels = new PixelReader(inputBmp))
+            {
+                for (int i = 0; i < resolutionX; i++)
                 {
-                    var pc = inputBmp.GetPixel(x, y);
-                    pixelColors[x, y] = System.Drawing.Color.FromArgb((int)(pc.A * 255), (int)(pc.R * 255), (int)(pc.G * 255), (int)(pc.B * 255));
+                    for (int j = 0; j < resolutionY; j++)
+                    {
+                        CellCenter(i, j, out double lx, out double ly);
+
+                        double u = (lx - x0) / width;
+                        double v = 1.0 - ((ly - y0) / height);
+
+                        int px = Math.Max(0, Math.Min((int)(u * (w - 1)), w - 1));
+                        int py = Math.Max(0, Math.Min((int)(v * (h - 1)), h - 1));
+
+                        cellSourceColors[i * resolutionY + j] = pixels.GetSystemColor(px, py);
+                    }
                 }
             }
 
@@ -175,19 +194,8 @@ namespace Pitta
                 {
                     int index = i * resolutionY + j;
 
-                    // Cell centre in plane coordinates
-                    double lx = x0 + (i * dx) + (dx * 0.5);
-                    double ly = y0 + (j * dy) + (dy * 0.5);
-
-                    if (cellType == CellHexagon && j % 2 != 0) lx += dx * 0.5;
-
-                    double u = (lx - x0) / width;
-                    double v = 1.0 - ((ly - y0) / height);
-
-                    int px = Math.Max(0, Math.Min((int)(u * (w - 1)), w - 1));
-                    int py = Math.Max(0, Math.Min((int)(v * (h - 1)), h - 1));
-
-                    System.Drawing.Color srcColor = pixelColors[px, py];
+                    CellCenter(i, j, out double lx, out double ly);
+                    System.Drawing.Color srcColor = cellSourceColors[index];
 
                     int bestIndex = 0;
                     System.Drawing.Color bestColor = paletteArray[0];

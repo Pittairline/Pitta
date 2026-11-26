@@ -12,6 +12,7 @@ namespace Pitta.Algorithms
         {
             int[,] bayer = GenerateBayerMatrix(dim);
             float nSquared = dim * dim;
+            var lookup = new PaletteLookup(palette);
 
             // Precompute threshold map normalized between -0.5 and 0.5
             float[,] thresholds = new float[dim, dim];
@@ -64,12 +65,12 @@ namespace Pitta.Algorithms
                         int newB = ImagePipelineUtils.Clamp((int)(b + threshold));
 
                         // Find closest color in the palette
-                        Eto.Drawing.Color nearest = ImagePipelineUtils.GetNearestColorEto(newR, newG, newB, palette);
+                        int p = lookup.Nearest(newR, newG, newB);
 
                         int dstIndex = (y * dstStride) + (x * 4);
-                        dstValues[dstIndex] = (byte)(nearest.B * 255);       // Write Blue to Index 0
-                        dstValues[dstIndex + 1] = (byte)(nearest.G * 255);   // Write Green to Index 1
-                        dstValues[dstIndex + 2] = (byte)(nearest.R * 255);   // Write Red to Index 2
+                        dstValues[dstIndex] = lookup.B[p];       // Write Blue to Index 0
+                        dstValues[dstIndex + 1] = lookup.G[p];   // Write Green to Index 1
+                        dstValues[dstIndex + 2] = lookup.R[p];   // Write Red to Index 2
                         dstValues[dstIndex + 3] = a;                         // Write Alpha to Index 3, Maintaining Input
                     }
                 }
