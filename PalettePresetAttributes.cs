@@ -102,16 +102,9 @@ namespace Pitta
 
             PalettePreset preset = PaletteOwner.Preset;
 
-            using (GraphicsPath panelPath = RoundedRectangle(_panel, 3f))
-            using (var panelFill = new SolidBrush(Color.FromArgb(250, 250, 250)))
-            using (var panelEdge = new Pen(Color.FromArgb(110, 110, 110)))
-            {
-                graphics.FillPath(panelFill, panelPath);
-                graphics.DrawPath(panelEdge, panelPath);
-            }
-
-            DrawArrowButton(graphics, _leftArrow, true);
-            DrawArrowButton(graphics, _rightArrow, false);
+            CanvasDrawing.DrawPanel(graphics, _panel);
+            CanvasDrawing.DrawArrowButton(graphics, _leftArrow, true);
+            CanvasDrawing.DrawArrowButton(graphics, _rightArrow, false);
 
             // Text is unreadable when zoomed far out; skip it there like Grasshopper does
             if (canvas.Viewport.Zoom >= 0.5f)
@@ -142,13 +135,7 @@ namespace Pitta
             }
 
             if (Owner.Locked)
-            {
-                using (GraphicsPath veilPath = RoundedRectangle(_panel, 3f))
-                using (var veil = new SolidBrush(Color.FromArgb(140, 200, 200, 200)))
-                {
-                    graphics.FillPath(veil, veilPath);
-                }
-            }
+                CanvasDrawing.DrawLockedVeil(graphics, _panel);
         }
 
         public override GH_ObjectResponse RespondToMouseDown(GH_Canvas sender, GH_CanvasMouseEvent e)
@@ -263,39 +250,5 @@ namespace Pitta
             }
         }
 
-        private static void DrawArrowButton(Graphics g, RectangleF r, bool pointsLeft)
-        {
-            using (GraphicsPath path = RoundedRectangle(r, 3f))
-            using (var fill = new SolidBrush(Color.FromArgb(225, 225, 225)))
-            using (var edge = new Pen(Color.FromArgb(130, 130, 130)))
-            {
-                g.FillPath(fill, path);
-                g.DrawPath(edge, path);
-            }
-
-            float cx = r.X + (r.Width / 2f);
-            float cy = r.Y + (r.Height / 2f);
-            float s = r.Height * 0.22f;
-            PointF[] triangle = pointsLeft
-                ? new[] { new PointF(cx - s, cy), new PointF(cx + (s * 0.8f), cy - (s * 1.2f)), new PointF(cx + (s * 0.8f), cy + (s * 1.2f)) }
-                : new[] { new PointF(cx + s, cy), new PointF(cx - (s * 0.8f), cy - (s * 1.2f)), new PointF(cx - (s * 0.8f), cy + (s * 1.2f)) };
-
-            using (var arrow = new SolidBrush(Color.FromArgb(60, 60, 60)))
-            {
-                g.FillPolygon(arrow, triangle);
-            }
-        }
-
-        private static GraphicsPath RoundedRectangle(RectangleF r, float radius)
-        {
-            float d = radius * 2f;
-            var path = new GraphicsPath();
-            path.AddArc(r.X, r.Y, d, d, 180, 90);
-            path.AddArc(r.Right - d, r.Y, d, d, 270, 90);
-            path.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
-            path.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
-            path.CloseFigure();
-            return path;
-        }
     }
 }

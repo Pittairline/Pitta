@@ -7,7 +7,15 @@ namespace Pitta.Algorithms
     {
         FloydSteinberg,
         Atkinson,
-        JarvisJudiceNinke
+        JarvisJudiceNinke,
+        Stucki,
+        Burkes,
+        Sierra,
+        TwoRowSierra,
+        SierraLite,
+
+        /// <summary>No error diffusion: every pixel becomes its nearest palette colour.</summary>
+        Threshold
     }
 
     /// <summary>
@@ -59,6 +67,52 @@ namespace Pitta.Algorithms
             new Tap(-2, 2, 1f / 48f), new Tap(-1, 2, 3f / 48f), new Tap(0, 2, 5f / 48f), new Tap(1, 2, 3f / 48f), new Tap(2, 2, 1f / 48f),
         };
 
+        //          X   8   4
+        //  2   4   8   4   2
+        //  1   2   4   2   1     (/42)
+        private static readonly Tap[] StuckiTaps =
+        {
+            new Tap(1, 0, 8f / 42f), new Tap(2, 0, 4f / 42f),
+            new Tap(-2, 1, 2f / 42f), new Tap(-1, 1, 4f / 42f), new Tap(0, 1, 8f / 42f), new Tap(1, 1, 4f / 42f), new Tap(2, 1, 2f / 42f),
+            new Tap(-2, 2, 1f / 42f), new Tap(-1, 2, 2f / 42f), new Tap(0, 2, 4f / 42f), new Tap(1, 2, 2f / 42f), new Tap(2, 2, 1f / 42f),
+        };
+
+        //          X   8   4
+        //  2   4   8   4   2     (/32)
+        private static readonly Tap[] BurkesTaps =
+        {
+            new Tap(1, 0, 8f / 32f), new Tap(2, 0, 4f / 32f),
+            new Tap(-2, 1, 2f / 32f), new Tap(-1, 1, 4f / 32f), new Tap(0, 1, 8f / 32f), new Tap(1, 1, 4f / 32f), new Tap(2, 1, 2f / 32f),
+        };
+
+        //          X   5   3
+        //  2   4   5   4   2
+        //      2   3   2         (/32)
+        private static readonly Tap[] SierraTaps =
+        {
+            new Tap(1, 0, 5f / 32f), new Tap(2, 0, 3f / 32f),
+            new Tap(-2, 1, 2f / 32f), new Tap(-1, 1, 4f / 32f), new Tap(0, 1, 5f / 32f), new Tap(1, 1, 4f / 32f), new Tap(2, 1, 2f / 32f),
+            new Tap(-1, 2, 2f / 32f), new Tap(0, 2, 3f / 32f), new Tap(1, 2, 2f / 32f),
+        };
+
+        //          X   4   3
+        //  1   2   3   2   1     (/16)
+        private static readonly Tap[] TwoRowSierraTaps =
+        {
+            new Tap(1, 0, 4f / 16f), new Tap(2, 0, 3f / 16f),
+            new Tap(-2, 1, 1f / 16f), new Tap(-1, 1, 2f / 16f), new Tap(0, 1, 3f / 16f), new Tap(1, 1, 2f / 16f), new Tap(2, 1, 1f / 16f),
+        };
+
+        //      X   2
+        //  1   1         (/4)
+        private static readonly Tap[] SierraLiteTaps =
+        {
+            new Tap(1, 0, 2f / 4f),
+            new Tap(-1, 1, 1f / 4f), new Tap(0, 1, 1f / 4f),
+        };
+
+        private static readonly Tap[] NoTaps = new Tap[0];
+
         private static Tap[] GetTaps(DiffusionKernel kernel)
         {
             switch (kernel)
@@ -66,14 +120,22 @@ namespace Pitta.Algorithms
                 case DiffusionKernel.FloydSteinberg: return FloydSteinbergTaps;
                 case DiffusionKernel.Atkinson: return AtkinsonTaps;
                 case DiffusionKernel.JarvisJudiceNinke: return JarvisJudiceNinkeTaps;
+                case DiffusionKernel.Stucki: return StuckiTaps;
+                case DiffusionKernel.Burkes: return BurkesTaps;
+                case DiffusionKernel.Sierra: return SierraTaps;
+                case DiffusionKernel.TwoRowSierra: return TwoRowSierraTaps;
+                case DiffusionKernel.SierraLite: return SierraLiteTaps;
+                case DiffusionKernel.Threshold: return NoTaps;
                 default: throw new ArgumentOutOfRangeException(nameof(kernel), kernel, null);
             }
         }
 
         /// <summary>
         /// Dithers a 32bpp bitmap to the given palette. Alpha is copied from the source.
+        /// With <paramref name="serpentine"/>, every other row is processed right to left (with the
+        /// kernel mirrored), which reduces the diagonal streaks error diffusion can produce.
         /// </summary>
-        public static Eto.Drawing.Bitmap Process(Eto.Drawing.Bitmap bmp, IList<Eto.Drawing.Color> palette, DiffusionKernel kernel)
+        public static Eto.Drawing.Bitmap Process(Eto.Drawing.Bitmap bmp, IList<Eto.Drawing.Color> palette, DiffusionKernel kernel, bool serpentine = false)
         {
             Tap[] taps = GetTaps(kernel);
             var lookup = new PaletteLookup(palette);
@@ -115,8 +177,12 @@ namespace Pitta.Algorithms
 
                 for (int y = 0; y < h; y++)
                 {
-                    for (int x = 0; x < w; x++)
+                    bool reverse = serpentine && (y % 2 == 1);
+                    int direction = reverse ? -1 : 1;
+
+                    for (int i = 0; i < w; i++)
                     {
+                        int x = reverse ? (w - 1 - i) : i;
                         int bufIdx = y * w + x;
                         int r = ImagePipelineUtils.Clamp((int)Math.Round(bufferR[bufIdx]));
                         int g = ImagePipelineUtils.Clamp((int)Math.Round(bufferG[bufIdx]));
@@ -141,7 +207,7 @@ namespace Pitta.Algorithms
                         // Spread the error over the not-yet-processed neighbours
                         for (int t = 0; t < taps.Length; t++)
                         {
-                            int nx = x + taps[t].Dx;
+                            int nx = x + (taps[t].Dx * direction);
                             int ny = y + taps[t].Dy;
                             if (nx < 0 || nx >= w || ny >= h) continue;
 
