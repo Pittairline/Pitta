@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 
 using Grasshopper.Kernel;
+using Grasshopper.Kernel.Parameters;
 using Rhino.Geometry;
 
 namespace Pitta
@@ -33,11 +34,19 @@ namespace Pitta
             pManager.AddPointParameter("Points", "Pt", "Coordinates to sample", GH_ParamAccess.list);
             pManager.AddIntervalParameter("X Domain", "X", "Mapping domain for image width", GH_ParamAccess.item, new Rhino.Geometry.Interval(0.0, 1.0));
             pManager.AddIntervalParameter("Y Domain", "Y", "Mapping domain for image height", GH_ParamAccess.item, new Rhino.Geometry.Interval(0.0, 1.0));
-            pManager.AddIntegerParameter("Channel", "C", "0=RGB, 1=R, 2=G, 3=B, 4=RGBA, 5=A, 6=Monochrome", GH_ParamAccess.item, 0);
-            pManager.AddIntegerParameter("Filter", "F", "0=None, 1=Bilinear, 2=Bicubic", GH_ParamAccess.item, 2);
+            pManager.AddIntegerParameter("Channel", "C", "0=RGB, 1=R, 2=G, 3=B, 4=RGBA, 5=A, 6=Monochrome. Right-click for options", GH_ParamAccess.item, 0);
+            pManager.AddIntegerParameter("Filter", "F", "0=None, 1=Bilinear, 2=Bicubic. Right-click for options", GH_ParamAccess.item, 2);
 
             pManager[4].Optional = true;
             pManager[5].Optional = true;
+
+            var channel = (Param_Integer)pManager[4];
+            foreach (SamplingChannel c in Enum.GetValues(typeof(SamplingChannel)))
+                channel.AddNamedValue(c.ToString(), (int)c);
+
+            var filter = (Param_Integer)pManager[5];
+            foreach (SamplingFilter f in Enum.GetValues(typeof(SamplingFilter)))
+                filter.AddNamedValue(f.ToString(), (int)f);
         }
 
         /// <summary>
@@ -72,6 +81,22 @@ namespace Pitta
             int filterInt = 2;
             DA.GetData(5, ref filterInt);
             SamplingFilter filter = (SamplingFilter)filterInt;
+
+            if (!Enum.IsDefined(typeof(SamplingChannel), channel))
+            {
+                AddRuntimeMessage(GH_RuntimeMessageLevel.Error, "Channel must be between 0 and 6.");
+                return;
+            }
+            if (!Enum.IsDefined(typeof(SamplingFilter), filter))
+            {
+                AddRuntimeMessage(GH_RuntimeMessageLevel.Error, "Filter must be 0 (None), 1 (Bilinear) or 2 (Bicubic).");
+                return;
+            }
+            if (Math.Abs(xDom.Length) < 1e-12 || Math.Abs(yDom.Length) < 1e-12)
+            {
+                AddRuntimeMessage(GH_RuntimeMessageLevel.Error, "X and Y domains must not have zero length.");
+                return;
+            }
 
             var etoBmp = ImagePipelineUtils.ExtractEtoBitmap(wrapper, msg => AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, msg));
             if (etoBmp == null)

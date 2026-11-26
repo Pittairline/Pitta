@@ -11,9 +11,10 @@ namespace Pitta
     {
         public Pitta_Fast_Marching_Method()
           : base("Fast Marching Method", "FMM",
-              "Simulates wave propagation using an image as a speed map.",
-              "Pitta", "Simulation")
+              "EXPERIMENTAL: Simulates wave propagation using an image as a speed map.",
+              "Pitta", "Experimental")
         {
+            Message = "Experimental";
         }
 
         protected override void RegisterInputParams(GH_Component.GH_InputParamManager pManager)
@@ -29,7 +30,7 @@ namespace Pitta
         {
             pManager.AddMeshParameter("Time Mesh", "TM", "Topographic grid mesh where Z = arrival time", GH_ParamAccess.item);
             pManager.AddCurveParameter("Contours", "C", "Extracted isocontours representing the wavefronts", GH_ParamAccess.list);
-            pManager.AddPointParameter("Normalized Points", "NP", "Grid points normalized to domain 0.0 to 1.0", GH_ParamAccess.list);
+            pManager.AddPointParameter("Normalized Points", "NP", "Grid points on the boundary plane, offset along its normal by the arrival time normalized to 0.0 to 1.0", GH_ParamAccess.list);
         }
 
         protected override void SolveInstance(IGH_DataAccess DA)
@@ -255,7 +256,7 @@ namespace Pitta
                 Point3d contourStart = boundary.Plane.Origin + boundary.Plane.ZAxis * zStart;
                 Point3d contourEnd = boundary.Plane.Origin + boundary.Plane.ZAxis * zEnd;
 
-                var contourCurves = Mesh.CreateContourCurves(mesh, contourStart, contourEnd, contourStep);
+                var contourCurves = Mesh.CreateContourCurves(mesh, contourStart, contourEnd, contourStep, DocumentTolerance());
                 if (contourCurves != null)
                 {
                     foreach (var c in contourCurves)

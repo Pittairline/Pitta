@@ -26,14 +26,16 @@ namespace Pitta.Algorithms
             using (var srcData = bmp.Lock())
             using (var dstData = result.Lock())
             {
+                ImagePipelineUtils.EnsureFourBytesPerPixel(srcData);
+                ImagePipelineUtils.EnsureFourBytesPerPixel(dstData);
+
                 int srcStride = srcData.ScanWidth;
                 int dstStride = dstData.ScanWidth;
 
-                int bytes = srcStride * h;
-                byte[] srcValues = new byte[bytes];
-                byte[] dstValues = new byte[bytes];
+                byte[] srcValues = new byte[srcStride * h];
+                byte[] dstValues = new byte[dstStride * h];
 
-                System.Runtime.InteropServices.Marshal.Copy(srcData.Data, srcValues, 0, bytes);
+                System.Runtime.InteropServices.Marshal.Copy(srcData.Data, srcValues, 0, srcValues.Length);
 
                 // Use float arrays to accumulate error over the image
                 float[] bufferR = new float[w * h];
@@ -71,10 +73,11 @@ namespace Pitta.Algorithms
                         float errB = b - newB;
 
                         int index = (y * srcStride) + (x * 4);
-                        dstValues[index] = (byte)newB;
-                        dstValues[index + 1] = (byte)newG;
-                        dstValues[index + 2] = (byte)newR;
-                        dstValues[index + 3] = srcValues[index + 3]; // Maintain Alpha
+                        int dstIndex = (y * dstStride) + (x * 4);
+                        dstValues[dstIndex] = (byte)newB;
+                        dstValues[dstIndex + 1] = (byte)newG;
+                        dstValues[dstIndex + 2] = (byte)newR;
+                        dstValues[dstIndex + 3] = srcValues[index + 3]; // Maintain Alpha
 
                         // Distribute error for Jarvis, Judice, and Ninke
                         //          X   7   5
@@ -108,7 +111,7 @@ namespace Pitta.Algorithms
                     }
                 }
 
-                System.Runtime.InteropServices.Marshal.Copy(dstValues, 0, dstData.Data, bytes);
+                System.Runtime.InteropServices.Marshal.Copy(dstValues, 0, dstData.Data, dstValues.Length);
             }
 
             return result;

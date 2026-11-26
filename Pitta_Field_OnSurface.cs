@@ -11,9 +11,10 @@ namespace Pitta
     {
         public Pitta_Field_OnSurface()
           : base("Streamlines on Surface", "FieldSurf",
-              "Traces continuous vector field streamlines across curved geometry using RK4 integration and geometric reprojection.",
-              "Pitta", "Field")
+              "EXPERIMENTAL: Traces continuous vector field streamlines across curved geometry using RK4 integration and geometric reprojection.",
+              "Pitta", "Experimental")
         {
+            Message = "Experimental";
         }
 
         /// <summary>
@@ -26,11 +27,16 @@ namespace Pitta
             pManager.AddFieldParameter("Field", "F", "Native Grasshopper Vector Field (Point Charge, Spin Force, Line Charge, Merge Fields, etc.).", GH_ParamAccess.item);
             pManager.AddNumberParameter("StepSize", "Step", "Incremental distance Delta s per integration step.", GH_ParamAccess.item, 0.1);
             pManager.AddIntegerParameter("MaxSteps", "Max", "Upper loop boundary to prevent infinite loops.", GH_ParamAccess.item, 500);
-            pManager.AddIntegerParameter("Direction", "Dir", "Directional mode: 0 (Bidirectional), 1 (Forward), -1 (Backward).", GH_ParamAccess.item, 0);
+            pManager.AddIntegerParameter("Direction", "Dir", "Directional mode: 0 (Bidirectional), 1 (Forward), -1 (Backward). Right-click for options.", GH_ParamAccess.item, 0);
 
             pManager[3].Optional = true;
             pManager[4].Optional = true;
             pManager[5].Optional = true;
+
+            var direction = (Param_Integer)pManager[5];
+            direction.AddNamedValue("Bidirectional", 0);
+            direction.AddNamedValue("Forward", 1);
+            direction.AddNamedValue("Backward", -1);
         }
 
         /// <summary>
@@ -38,9 +44,9 @@ namespace Pitta
         /// </summary>
         protected override void RegisterOutputParams(GH_Component.GH_OutputParamManager pManager)
         {
-            pManager.AddCurveParameter("Curves", "C", "Resulting interpolated streamline curves pinned to the surface manifold.", GH_ParamAccess.list);
-            pManager.AddPointParameter("EndPoints", "EndPoints", "Terminal positions where streamlines stopped.", GH_ParamAccess.list);
-            pManager.AddTextParameter("StopReasons", "StopReasons", "Diagnostic log per curve (e.g., 'Hit Boundary', 'Singularity', 'Max Steps Reached').", GH_ParamAccess.list);
+            pManager.AddCurveParameter("Curves", "C", "Streamline curve per seed, pinned to the surface manifold. Null where tracing failed, so all outputs line up with the seeds.", GH_ParamAccess.list);
+            pManager.AddPointParameter("EndPoints", "EndPoints", "Terminal position per seed where the streamline stopped.", GH_ParamAccess.list);
+            pManager.AddTextParameter("StopReasons", "StopReasons", "Diagnostic log per seed (e.g., 'Hit Boundary', 'Singularity', 'Max Steps Reached').", GH_ParamAccess.list);
         }
 
         /// <summary>
@@ -77,6 +83,7 @@ namespace Pitta
                 // 1. Initial Seed Validation and Unbounded Projection to Brep Manifold
                 if (!ProjectToBrep(brep, seed, out Point3d snappedSeed, out BrepFace face, out double u, out double v, out Vector3d seedNormal, out bool isInside))
                 {
+                    outCurves.Add(null);
                     outEndPoints.Add(seed);
                     outStopReasons.Add("Seed Projection Failed");
                     continue;
@@ -84,6 +91,7 @@ namespace Pitta
 
                 if (!isInside)
                 {
+                    outCurves.Add(null);
                     outEndPoints.Add(snappedSeed);
                     outStopReasons.Add("Seed Outside Surface Boundary");
                     continue;
@@ -115,6 +123,7 @@ namespace Pitta
                     }
                     else
                     {
+                        outCurves.Add(null);
                         outEndPoints.Add(snappedSeed);
                         outStopReasons.Add($"Insufficient Points ({combinedReason})");
                     }
@@ -135,6 +144,7 @@ namespace Pitta
                     }
                     else
                     {
+                        outCurves.Add(null);
                         outEndPoints.Add(snappedSeed);
                         outStopReasons.Add($"Insufficient Points ({reason})");
                     }

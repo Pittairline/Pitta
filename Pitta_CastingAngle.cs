@@ -30,9 +30,10 @@ namespace Pitta
         /// </summary>
         public Pitta_CastingAngle()
           : base("Casting & Moldability Analysis", "CastingAngle",
-              "Evaluates part geometry (Brep or Mesh) for casting and mold feasibility using local draft angle checks and raycast mold-trapping detection.",
-              "Pitta", "Analysis")
+              "EXPERIMENTAL: Evaluates part geometry (Brep or Mesh) for casting and mold feasibility using local draft angle checks and raycast mold-trapping detection.",
+              "Pitta", "Experimental")
         {
+            Message = "Experimental";
         }
 
         /// <summary>

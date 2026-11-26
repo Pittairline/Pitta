@@ -46,7 +46,12 @@ namespace Pitta
             Vector3d direction = Vector3d.XAxis;
             List<System.Drawing.Color> excludeColors = new List<System.Drawing.Color>();
 
-            if (!DA.GetData(0, ref run) || !run) return;
+            DA.GetData(0, ref run);
+            if (!run)
+            {
+                AddRuntimeMessage(GH_RuntimeMessageLevel.Remark, "Set Run to true to generate plot lines.");
+                return;
+            }
             if (!DA.GetData(1, ref imageWrapper)) return;
             DA.GetData(2, ref origin);
             DA.GetData(3, ref pixelSize);

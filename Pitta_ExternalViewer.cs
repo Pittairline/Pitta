@@ -15,7 +15,7 @@ namespace Pitta
         /// Initializes a new instance of the Pitta_ExternalViewer class.
         /// </summary>
         public Pitta_ExternalViewer()
-          : base("Pitta_ExternalViewer", "ViewExt",
+          : base("External Viewer", "ViewExt",
               "Opens a new window to live view a Bitmap",
               "Pitta", "Utility")
         {
@@ -26,7 +26,7 @@ namespace Pitta
         /// </summary>
         protected override void RegisterInputParams(GH_Component.GH_InputParamManager pManager)
         {
-            pManager.AddBooleanParameter("Run", "Run", "Use a button to launch the window viewer", GH_ParamAccess.item);
+            pManager.AddBooleanParameter("Run", "Run", "Use a button to launch the window viewer", GH_ParamAccess.item, false);
             pManager.AddGenericParameter("Bitmap", "Bmp", "The Bitmap to be viewed", GH_ParamAccess.item);
 
         }

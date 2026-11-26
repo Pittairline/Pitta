@@ -1,17 +1,17 @@
-using Grasshopper;
 using Grasshopper.Kernel;
+using Grasshopper.Kernel.Parameters;
 using Grasshopper.Kernel.Types;
 using Pitta.Algorithms;
-using Pitta.Properties;
-using Rhino.Geometry;
-using Rhino.UI;
 using System;
 using System.Collections.Generic;
 
 namespace Pitta
 {
-    public class Pitta_Bayer_Dither : GH_Component
+    public class Pitta_Bayer_Dither : ImageOutputComponent
     {
+        // Level 6 = 64x64 threshold matrix; larger matrices add nothing visible and grow quickly in memory.
+        private const int MaxBayerLevel = 6;
+
         /// <summary>
         /// Each implementation of GH_Component must provide a public 
         /// constructor without any arguments.
@@ -31,12 +31,19 @@ namespace Pitta
         /// </summary>
         protected override void RegisterInputParams(GH_Component.GH_InputParamManager pManager)
         {
-            pManager.AddBooleanParameter("Run", "Run", "Boolean Input to run the image processing", GH_ParamAccess.item); // 0
-            pManager.AddGenericParameter("Bitmap", "Bmp", "The image that the dithering should run on", GH_ParamAccess.item); // 1
-            pManager.AddIntegerParameter("Level", "ByL", "The Size of the Bayer Grid cell to be used", GH_ParamAccess.item, 2); // 2
-            pManager.AddColourParameter("Palette", "Plt", "The colour palette, if omitted - black/white will be used", GH_ParamAccess.list); // 3
-            pManager.AddNumberParameter("Scale", "Sc", "Double for image scaling, 0.1 = 10% of original Bitmap Resolution", GH_ParamAccess.item, 0.1); // 4
+            pManager.AddBooleanParameter("Run", "Run", "Set to true to run the image processing", GH_ParamAccess.item, false); // 0
+            pManager.AddGenericParameter("Bitmap", "Bmp", "The image that the dithering should run on (Eto or System.Drawing bitmap)", GH_ParamAccess.item); // 1
+            pManager.AddIntegerParameter("Level", "ByL", "Size of the Bayer threshold matrix: 1 = 2x2, 2 = 4x4, 3 = 8x8, 4 = 16x16 (max 6). Right-click for presets", GH_ParamAccess.item, 2); // 2
+            pManager.AddColourParameter("Palette", "Plt", "The colour palette. If omitted, black and white is used", GH_ParamAccess.list); // 3
+            pManager.AddNumberParameter("Scale", "Sc", "Image scale before dithering: 0.1 = 10% of the original resolution, 1.0 = original", GH_ParamAccess.item, 0.1); // 4
 
+            var level = (Param_Integer)pManager[2];
+            level.AddNamedValue("2x2", 1);
+            level.AddNamedValue("4x4", 2);
+            level.AddNamedValue("8x8", 3);
+            level.AddNamedValue("16x16", 4);
+
+            pManager[3].Optional = true;
         }
 
         /// <summary>
@@ -44,8 +51,7 @@ namespace Pitta
         /// </summary>
         protected override void RegisterOutputParams(GH_Component.GH_OutputParamManager pManager)
         {
-            pManager.AddGenericParameter("Eto_Bitmap", "Image (Eto)", "The rendered Dithering image in Rhinos Eto Format", GH_ParamAccess.item); // 0
-            pManager.AddGenericParameter("Sys_Bitmap", "Image (System)", "The rendered Dithering image in System Format", GH_ParamAccess.item); // 1
+            pManager.AddGenericParameter("Image", "Img", "The dithered image." + ImageOutputNote, GH_ParamAccess.item); // 0
         }
 
         //HELPER FUNCTIONS
@@ -64,9 +70,14 @@ namespace Pitta
             GH_ObjectWrapper imageWrapper = null;
             int bayerLevel = 2;
             List<System.Drawing.Color> sysPalette = new List<System.Drawing.Color>();
-            double scale = 1.0;
+            double scale = 0.1;
 
-            if (!DA.GetData(0, ref run) || !run) return;
+            DA.GetData(0, ref run);
+            if (!run)
+            {
+                AddRuntimeMessage(GH_RuntimeMessageLevel.Remark, "Set Run to true to process the image.");
+                return;
+            }
             if (!DA.GetData(1, ref imageWrapper)) return;
             DA.GetData(2, ref bayerLevel);
             DA.GetDataList(3, sysPalette);
@@ -80,21 +91,25 @@ namespace Pitta
 
             // Validate variables
             scale = Math.Max(0.01, scale);
+            if (bayerLevel > MaxBayerLevel)
+            {
+                AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, $"Level was limited to {MaxBayerLevel}.");
+                bayerLevel = MaxBayerLevel;
+            }
             bayerLevel = Math.Max(1, bayerLevel);
-            int bayerDim = (int)Math.Pow(2, bayerLevel);
+            int bayerDim = 1 << bayerLevel;
 
             List<Eto.Drawing.Color> palette = ImagePipelineUtils.ValidatePalette(sysPalette);
-            Eto.Drawing.Bitmap scaledBmp = ImagePipelineUtils.ScaleBitmap(inputBmp, scale);
 
             // 3. Execute Component-Specific Algorithm
+            Eto.Drawing.Bitmap ditheredEtoBmp;
+            using (Eto.Drawing.Bitmap scaledBmp = ImagePipelineUtils.ScaleBitmap(inputBmp, scale))
+            {
+                ditheredEtoBmp = Bayer.ProcessBayerDitheringEto(scaledBmp, bayerDim, palette);
+            }
 
-            Eto.Drawing.Bitmap ditheredEtoBmp = Bayer.ProcessBayerDitheringEto(scaledBmp, bayerDim, palette);
-            // 4. Final Conversions & Outputs
-
-            System.Drawing.Bitmap ditheredSysBmp = ImagePipelineUtils.ConvertToSystemBitmap(ditheredEtoBmp);
-
-            DA.SetData(0, ditheredEtoBmp); // Output native Eto
-            DA.SetData(1, ditheredSysBmp); // Output standard System
+            // 4. Output (Eto by default, System.Drawing via the right-click menu)
+            SetImageOutput(DA, 0, ditheredEtoBmp);
         }
 
   
