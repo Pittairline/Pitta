@@ -83,13 +83,7 @@ namespace Pitta
         /// <summary>
         /// Provides an Icon for the component.
         /// </summary>
-        protected override System.Drawing.Bitmap Icon
-        {
-            get
-            {
-                return null;
-            }
-        }
+        protected override System.Drawing.Bitmap Icon => IconLoader.Get("AtkinsonDither");
 
         /// <summary>
         /// Gets the unique ID for this component. Do not change this ID after release.

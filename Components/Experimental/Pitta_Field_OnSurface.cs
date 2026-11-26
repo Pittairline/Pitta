@@ -456,7 +456,7 @@ namespace Pitta
         /// <summary>
         /// Provides an Icon for the component.
         /// </summary>
-        protected override System.Drawing.Bitmap Icon => null;
+        protected override System.Drawing.Bitmap Icon => IconLoader.Get("StreamlinesOnSurface");
 
         /// <summary>
         /// Gets the unique ID for this component. Do not change this ID after release.

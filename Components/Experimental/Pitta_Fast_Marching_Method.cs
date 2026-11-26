@@ -328,7 +328,7 @@ namespace Pitta
             return tX + hF;
         }
 
-        protected override System.Drawing.Bitmap Icon => null; 
+        protected override System.Drawing.Bitmap Icon => IconLoader.Get("FastMarchingMethod"); 
 
         public override Guid ComponentGuid => new Guid("BF678579-E16A-4435-838F-DBE6139E2F13");
 

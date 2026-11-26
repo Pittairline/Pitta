@@ -35,10 +35,7 @@ namespace Pitta
             DA.SetData(5, result.Boundary);
         }
 
-        protected override System.Drawing.Bitmap Icon
-        {
-            get { return null; }
-        }
+        protected override System.Drawing.Bitmap Icon => IconLoader.Get("Halftone");
 
         public override Guid ComponentGuid
         {

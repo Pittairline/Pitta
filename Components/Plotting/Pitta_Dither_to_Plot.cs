@@ -147,13 +147,7 @@ namespace Pitta
             DA.SetDataList(5, uniqueColors);
         }
 
-        protected override System.Drawing.Bitmap Icon
-        {
-            get
-            {
-                return null;
-            }
-        }
+        protected override System.Drawing.Bitmap Icon => IconLoader.Get("DitherToPlot");
 
         public override Guid ComponentGuid
         {

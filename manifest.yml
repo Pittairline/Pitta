@@ -12,6 +12,7 @@ description: >
   analysis, fast marching and streamlines on surfaces.
   Beta release - feedback and contact: luis@pitterlein.de
 url: https://github.com/Pittairline/Pitta
+icon: icon.png
 keywords:
 - dithering
 - halftone

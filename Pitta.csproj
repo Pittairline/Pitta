@@ -65,6 +65,11 @@
     <None Include="manifest.yml" />
   </ItemGroup>
 
+  <!-- Icons: 24x24 component icons and the plugin logo, loaded by name through IconLoader -->
+  <ItemGroup>
+    <EmbeddedResource Include="Icons\*.png" LogicalName="Pitta.Icons.%(Filename)%(Extension)" />
+  </ItemGroup>
+
   <Target Name="BuildYakPackage" AfterTargets="DispatchToInnerBuilds">
     <PropertyGroup>
       <YakExecutable Condition="$(YakExecutable) == '' and $([MSBuild]::IsOSPlatform(windows)) and Exists('C:\Program Files\Rhino 8\System\Yak.exe')">C:\Program Files\Rhino 8\System\Yak.exe</YakExecutable>
@@ -92,6 +97,7 @@
     <RemoveDir Directories="$(YakStageDir)" Condition="$(BuildYakPackage) == 'True'" />
     <Copy SourceFiles="@(YakTargetFramework->'$(OutputPath)%(Identity)\$(AssemblyName)$(TargetExt)')" DestinationFiles="@(YakTargetFramework->'$(YakStageDir)%(Identity)\$(AssemblyName)$(TargetExt)')" Condition="$(BuildYakPackage) == 'True'" />
     <Copy SourceFiles="$(MSBuildProjectDirectory)\manifest.yml" DestinationFolder="$(YakStageDir)" Condition="$(BuildYakPackage) == 'True'" />
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\Icons\Plugin64.png" DestinationFiles="$(YakStageDir)icon.png" Condition="$(BuildYakPackage) == 'True'" />
 
     <Exec Command="&quot;$(YakExecutable)&quot; build --platform $(YakPlatform) --version $(Version)" WorkingDirectory="$(YakStageDir)" Condition="$(BuildYakPackage) == 'True'" />
 

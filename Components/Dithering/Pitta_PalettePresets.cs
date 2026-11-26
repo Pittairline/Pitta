@@ -97,7 +97,7 @@ namespace Pitta
             return base.Read(reader);
         }
 
-        protected override System.Drawing.Bitmap Icon => null;
+        protected override System.Drawing.Bitmap Icon => IconLoader.Get("PalettePresets");
 
         public override Guid ComponentGuid => new Guid("8F3A6C2E-5B7D-4E91-A2C4-6D18F0B93E57");
     }

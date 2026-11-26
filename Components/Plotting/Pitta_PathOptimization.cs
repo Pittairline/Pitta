@@ -168,15 +168,7 @@ namespace Pitta
             DA.SetData(2, metrics);
         }
 
-        protected override System.Drawing.Bitmap Icon
-        {
-            get
-            {
-                //You can add image files to your project resources and access them like this:
-                // return Resources.IconForThisComponent;
-                return null;
-            }
-        }
+        protected override System.Drawing.Bitmap Icon => IconLoader.Get("PathOptimization");
 
         public override Guid ComponentGuid
         {

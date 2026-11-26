@@ -246,7 +246,7 @@ namespace Pitta
 
         private static float Clamp(float value, float min, float max) => Math.Max(min, Math.Min(max, value));
 
-        protected override Bitmap Icon => null;
+        protected override System.Drawing.Bitmap Icon => IconLoader.Get("InternalViewer");
 
         public override Guid ComponentGuid => new Guid("C4E1B7A9-3D52-4F86-9A0B-7E2D5F318C64");
     }

@@ -113,16 +113,7 @@ namespace Pitta
         }
 
   
-        protected override System.Drawing.Bitmap Icon
-        {
-            get
-            {
-                //You can add image files to your project resources and access them like this:
-                // return Resources.IconForThisComponent;
-                //    return Resources.Beyer24x24;
-                return null;
-            }
-        }
+        protected override System.Drawing.Bitmap Icon => IconLoader.Get("BayerDither");
 
         /// <summary>
         /// Each component must have a unique Guid to identify it. 

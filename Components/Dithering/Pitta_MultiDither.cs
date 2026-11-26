@@ -199,7 +199,7 @@ namespace Pitta
             return base.Read(reader);
         }
 
-        protected override System.Drawing.Bitmap Icon => null;
+        protected override System.Drawing.Bitmap Icon => IconLoader.Get("MultiDither");
 
         public override Guid ComponentGuid => new Guid("5A7E2C91-D48B-4F3A-B6E1-93C0F2A47D18");
     }
