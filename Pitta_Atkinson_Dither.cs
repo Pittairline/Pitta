@@ -1,0 +1,222 @@
+using Grasshopper;
+using Grasshopper.Kernel;
+using Grasshopper.Kernel.Types;
+using Rhino.Geometry;
+using Rhino.UI;
+using System;
+using System.Collections.Generic;
+
+namespace Pitta
+{
+    public class Pitta_Atkinson_Dither : GH_Component
+    {
+        public Pitta_Atkinson_Dither()
+          : base("Atkinson Dithering", "ADither",
+              "Apply an Atkinson Dithering algorithm to a bitmap",
+              "Pitta", "Dithering")
+        {
+        }
+
+        /// <summary>
+        /// Registers all the input parameters for this component.
+        /// </summary>
+        protected override void RegisterInputParams(GH_Component.GH_InputParamManager pManager)
+        {
+            pManager.AddBooleanParameter("Run", "Run", "Boolean Input to run the image processing", GH_ParamAccess.item); // 0
+            pManager.AddGenericParameter("Bitmap", "Bmp", "The image that the dithering should run on", GH_ParamAccess.item); // 1
+            pManager.AddColourParameter("Palette", "Plt", "The colour palette, if omitted - black/white will be used", GH_ParamAccess.list); // 2
+            pManager.AddNumberParameter("Scale", "Sc", "Double for image scaling, 0.1 = 10% of original Bitmap Resolution", GH_ParamAccess.item); // 3
+        }
+
+        /// <summary>
+        /// Registers all the output parameters for this component.
+        /// </summary>
+        protected override void RegisterOutputParams(GH_Component.GH_OutputParamManager pManager)
+        {
+            pManager.AddGenericParameter("Eto_Bitmap", "Image (Eto)", "The rendered Dithering image in Rhinos Eto Format", GH_ParamAccess.item); // 0
+            pManager.AddGenericParameter("Sys_Bitmap", "Image (System)", "The rendered Dithering image in System Format", GH_ParamAccess.item); // 1
+        }
+
+        private int Clamp(int value)
+        {
+            if (value < 0) return 0;
+            if (value > 255) return 255;
+            return value;
+        }
+
+        private Eto.Drawing.Bitmap ProcessAtkinsonDitheringEto(Eto.Drawing.Bitmap bmp, List<Eto.Drawing.Color> palette)
+        {
+            int w = bmp.Width;
+            int h = bmp.Height;
+            Eto.Drawing.Bitmap result = new Eto.Drawing.Bitmap(w, h, Eto.Drawing.PixelFormat.Format32bppRgba);
+
+            // Lock pixels for high-speed writing
+            using (var srcData = bmp.Lock())
+            using (var dstData = result.Lock())
+            {
+                int srcStride = srcData.ScanWidth;
+                int dstStride = dstData.ScanWidth;
+
+                int bytes = srcStride * h;
+                byte[] srcValues = new byte[bytes];
+                byte[] dstValues = new byte[bytes];
+
+                System.Runtime.InteropServices.Marshal.Copy(srcData.Data, srcValues, 0, bytes);
+
+                // Use float arrays to accumulate error over the image
+                float[] bufferR = new float[w * h];
+                float[] bufferG = new float[w * h];
+                float[] bufferB = new float[w * h];
+
+                for (int y = 0; y < h; y++)
+                {
+                    for (int x = 0; x < w; x++)
+                    {
+                        int index = (y * srcStride) + (x * 4);
+                        bufferB[y * w + x] = srcValues[index];
+                        bufferG[y * w + x] = srcValues[index + 1];
+                        bufferR[y * w + x] = srcValues[index + 2];
+                    }
+                }
+
+                for (int y = 0; y < h; y++)
+                {
+                    for (int x = 0; x < w; x++)
+                    {
+                        int bufIdx = y * w + x;
+                        int r = Clamp((int)Math.Round(bufferR[bufIdx]));
+                        int g = Clamp((int)Math.Round(bufferG[bufIdx]));
+                        int b = Clamp((int)Math.Round(bufferB[bufIdx]));
+
+                        Eto.Drawing.Color nearest = ImagePipelineUtils.GetNearestColorEto(r, g, b, palette);
+
+                        int newR = (int)(nearest.R * 255);
+                        int newG = (int)(nearest.G * 255);
+                        int newB = (int)(nearest.B * 255);
+
+                        float errR = r - newR;
+                        float errG = g - newG;
+                        float errB = b - newB;
+
+                        int index = (y * srcStride) + (x * 4);
+                        dstValues[index] = (byte)newB;
+                        dstValues[index + 1] = (byte)newG;
+                        dstValues[index + 2] = (byte)newR;
+                        dstValues[index + 3] = srcValues[index + 3]; // Maintain Alpha
+
+                        // Distribute error for Atkinson
+                        float errR8 = errR / 8.0f;
+                        float errG8 = errG / 8.0f;
+                        float errB8 = errB / 8.0f;
+
+                        if (x + 1 < w)
+                        {
+                            bufferR[y * w + (x + 1)] += errR8;
+                            bufferG[y * w + (x + 1)] += errG8;
+                            bufferB[y * w + (x + 1)] += errB8;
+                        }
+                        
+                        if (x + 2 < w)
+                        {
+                            bufferR[y * w + (x + 2)] += errR8;
+                            bufferG[y * w + (x + 2)] += errG8;
+                            bufferB[y * w + (x + 2)] += errB8;
+                        }
+
+                        if (y + 1 < h)
+                        {
+                            if (x - 1 >= 0)
+                            {
+                                bufferR[(y + 1) * w + (x - 1)] += errR8;
+                                bufferG[(y + 1) * w + (x - 1)] += errG8;
+                                bufferB[(y + 1) * w + (x - 1)] += errB8;
+                            }
+
+                            bufferR[(y + 1) * w + x] += errR8;
+                            bufferG[(y + 1) * w + x] += errG8;
+                            bufferB[(y + 1) * w + x] += errB8;
+
+                            if (x + 1 < w)
+                            {
+                                bufferR[(y + 1) * w + (x + 1)] += errR8;
+                                bufferG[(y + 1) * w + (x + 1)] += errG8;
+                                bufferB[(y + 1) * w + (x + 1)] += errB8;
+                            }
+                        }
+
+                        if (y + 2 < h)
+                        {
+                            bufferR[(y + 2) * w + x] += errR8;
+                            bufferG[(y + 2) * w + x] += errG8;
+                            bufferB[(y + 2) * w + x] += errB8;
+                        }
+                    }
+                }
+
+                System.Runtime.InteropServices.Marshal.Copy(dstValues, 0, dstData.Data, bytes);
+            }
+
+            return result;
+        }
+
+        /// <summary>
+        /// This is the method that actually does the work.
+        /// </summary>
+        /// <param name="DA">The DA object is used to retrieve from inputs and store in outputs.</param>
+        protected override void SolveInstance(IGH_DataAccess DA)
+        {
+            // --- 1. Gather Inputs ---
+            bool run = false;
+            GH_ObjectWrapper imageWrapper = null;
+            List<System.Drawing.Color> sysPalette = new List<System.Drawing.Color>();
+            double scale = 1.0;
+
+            if (!DA.GetData(0, ref run) || !run) return;
+            if (!DA.GetData(1, ref imageWrapper)) return;
+            DA.GetDataList(2, sysPalette);
+            DA.GetData(3, ref scale);
+
+            // 2. Pass through the Image Pipeline
+
+            // Extract Image
+            Eto.Drawing.Bitmap inputBmp = ImagePipelineUtils.ExtractEtoBitmap(imageWrapper, msg => AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, msg));
+            if (inputBmp == null) return;
+
+            // Validate variables
+            scale = Math.Max(0.01, scale);
+
+            List<Eto.Drawing.Color> palette = ImagePipelineUtils.ValidatePalette(sysPalette);
+            Eto.Drawing.Bitmap scaledBmp = ImagePipelineUtils.ScaleBitmap(inputBmp, scale);
+
+            // 3. Execute Component-Specific Algorithm
+
+            Eto.Drawing.Bitmap ditheredEtoBmp = ProcessAtkinsonDitheringEto(scaledBmp, palette);
+
+            // 4. Final Conversions & Outputs
+
+            System.Drawing.Bitmap ditheredSysBmp = ImagePipelineUtils.ConvertToSystemBitmap(ditheredEtoBmp);
+
+            DA.SetData(0, ditheredEtoBmp); // Output native Eto
+            DA.SetData(1, ditheredSysBmp); // Output standard System
+        }
+
+        /// <summary>
+        /// Provides an Icon for the component.
+        /// </summary>
+        protected override System.Drawing.Bitmap Icon
+        {
+            get
+            {
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// Gets the unique ID for this component. Do not change this ID after release.
+        /// </summary>
+        public override Guid ComponentGuid
+        {
+            get { return new Guid("B5D14298-639D-460B-883F-311D7BBFA590"); }
+        }
+    }
+}

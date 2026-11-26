@@ -1,0 +1,106 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+
+namespace Pitta.Algorithms
+{
+    public static class Bayer
+    {
+        public static Eto.Drawing.Bitmap ProcessBayerDitheringEto(Eto.Drawing.Bitmap bmp, int dim, List<Eto.Drawing.Color> palette)
+        {
+            int[,] bayer = GenerateBayerMatrix(dim);
+            float nSquared = dim * dim;
+
+            // Precompute threshold map normalized between -0.5 and 0.5
+            float[,] thresholds = new float[dim, dim];
+            for (int y = 0; y < dim; y++)
+            {
+                for (int x = 0; x < dim; x++)
+                {
+                    thresholds[y, x] = (bayer[y, x] / nSquared) - 0.5f;
+                }
+            }
+
+            int w = bmp.Width;
+            int h = bmp.Height;
+            Eto.Drawing.Bitmap result = new Eto.Drawing.Bitmap(w, h, Eto.Drawing.PixelFormat.Format32bppRgba);
+
+            // Lock pixels for cross-platform high-speed writing
+            using (var srcData = bmp.Lock())
+            using (var dstData = result.Lock())
+            {
+                int srcStride = srcData.ScanWidth;
+                int dstStride = dstData.ScanWidth;
+
+                int bytes = srcStride * h;
+                byte[] srcValues = new byte[bytes];
+                byte[] dstValues = new byte[bytes];
+
+                System.Runtime.InteropServices.Marshal.Copy(srcData.Data, srcValues, 0, bytes);
+
+                float spread = 255.0f / Math.Max(1, palette.Count - 1);
+
+                for (int y = 0; y < h; y++)
+                {
+                    for (int x = 0; x < w; x++)
+                    {
+                        int index = (y * srcStride) + (x * 4);
+
+                        // Format32bppRgba standard memory order is usually R, G, B, A
+                        byte b = srcValues[index];       // Index 0 is Blue
+                        byte g = srcValues[index + 1];   // Index 1 is Green
+                        byte r = srcValues[index + 2];   // Index 2 is Red
+                        byte a = srcValues[index + 3];   // Index 3 is Alpha
+
+                        // Apply ordered dithering shift
+                        float threshold = thresholds[y % dim, x % dim] * spread;
+
+                        int newR = ImagePipelineUtils.Clamp((int)(r + threshold));
+                        int newG = ImagePipelineUtils.Clamp((int)(g + threshold));
+                        int newB = ImagePipelineUtils.Clamp((int)(b + threshold));
+
+                        // Find closest color in the palette
+                        Eto.Drawing.Color nearest = ImagePipelineUtils.GetNearestColorEto(newR, newG, newB, palette);
+
+                        dstValues[index] = (byte)(nearest.B * 255);       // Write Blue to Index 0
+                        dstValues[index + 1] = (byte)(nearest.G * 255);   // Write Green to Index 1
+                        dstValues[index + 2] = (byte)(nearest.R * 255);   // Write Red to Index 2
+                        dstValues[index + 3] = a;                         // Write Alpha to Index 3, Maintaining Input
+                    }
+                }
+
+                System.Runtime.InteropServices.Marshal.Copy(dstValues, 0, dstData.Data, bytes);
+            }
+
+            return result;
+        }
+
+        public static int[,] GenerateBayerMatrix(int dimension)
+        {
+            int[,] matrix = new int[,] { { 0, 2 }, { 3, 1 } };
+            int currentDim = 2;
+
+            while (currentDim < dimension)
+            {
+                int newDim = currentDim * 2;
+                int[,] newMatrix = new int[newDim, newDim];
+                for (int y = 0; y < currentDim; y++)
+                {
+                    for (int x = 0; x < currentDim; x++)
+                    {
+                        int val = matrix[y, x] * 4;
+                        newMatrix[y, x] = val;
+                        newMatrix[y, x + currentDim] = val + 2;
+                        newMatrix[y + currentDim, x] = val + 3;
+                        newMatrix[y + currentDim, x + currentDim] = val + 1;
+                    }
+                }
+                matrix = newMatrix;
+                currentDim = newDim;
+            }
+            return matrix;
+        }
+    }
+}
