@@ -24,6 +24,7 @@ namespace Pitta
         private const string WidthKey = "ViewerWidth";
         private const string HeightKey = "ViewerHeight";
         private const string SmoothKey = "SmoothScaling";
+        private const string SaveScaleKey = "SaveScale";
 
         private ViewerImage _display;
         private object _source;          // the displayed input, kept for saving at full quality
@@ -156,7 +157,8 @@ namespace Pitta
             try
             {
                 string saved = SaveImage(dialog.FileName);
-                Rhino.RhinoApp.WriteLine($"Pitta Internal Viewer: image saved to {saved}");
+                string size = SaveScale > 1 ? $" at {SaveScale}×" : "";
+                Rhino.RhinoApp.WriteLine($"Pitta Internal Viewer: image saved{size} to {saved}");
             }
             catch (Exception ex)
             {
@@ -164,35 +166,17 @@ namespace Pitta
             }
         }
 
+        /// <summary>Enlargement used when saving: 1, 2, 4 or 8 times, with hard pixel edges. Saved with the file.</summary>
+        public int SaveScale { get; private set; } = 1;
+
         /// <summary>
-        /// Saves the displayed image at full resolution. The format follows the extension
-        /// (.png, .jpg/.jpeg, .bmp); without an extension it is saved as .png. Returns the path used.
+        /// Saves the displayed image at full resolution, enlarged by <see cref="SaveScale"/>. The format follows
+        /// the extension (.png, .jpg/.jpeg, .bmp); without an extension it is saved as .png. Returns the path used.
         /// </summary>
         internal string SaveImage(string path)
         {
             if (!HasImage) throw new InvalidOperationException("There is no image to save.");
-
-            string ext = Path.GetExtension(path).ToLowerInvariant();
-            if (string.IsNullOrEmpty(ext))
-            {
-                ext = ".png";
-                path += ext;
-            }
-            bool jpeg = ext == ".jpg" || ext == ".jpeg";
-            bool bmp = ext == ".bmp";
-
-            switch (_source)
-            {
-                case Bitmap sys:
-                    sys.Save(path, jpeg ? System.Drawing.Imaging.ImageFormat.Jpeg : bmp ? System.Drawing.Imaging.ImageFormat.Bmp : System.Drawing.Imaging.ImageFormat.Png);
-                    break;
-                case Eto.Drawing.Bitmap eto:
-                    eto.Save(path, jpeg ? Eto.Drawing.ImageFormat.Jpeg : bmp ? Eto.Drawing.ImageFormat.Bitmap : Eto.Drawing.ImageFormat.Png);
-                    break;
-                default:
-                    throw new InvalidOperationException("The input is not a bitmap.");
-            }
-            return path;
+            return ImageExport.Save(_source, path, SaveScale);
         }
 
         protected override void AppendAdditionalComponentMenuItems(ToolStripDropDown menu)
@@ -210,6 +194,19 @@ namespace Pitta
             }, HasImage);
 
             Menu_AppendItem(menu, "Save image...", (s, e) => SaveImageInteractive(), HasImage);
+
+            ToolStripMenuItem saveSize = Menu_AppendItem(menu, "Save size");
+            foreach (int factor in ImageExport.SaveScales)
+            {
+                int f = factor;
+                var item = new ToolStripMenuItem($"{f}×", null, (s, e) =>
+                {
+                    RecordUndoEvent("Save Size");
+                    SaveScale = f;
+                })
+                { Checked = SaveScale == f, ToolTipText = f == 1 ? "Original pixel size" : $"Every pixel becomes a crisp {f}×{f} square" };
+                saveSize.DropDownItems.Add(item);
+            }
         }
 
         private void OnToggleSmooth(object sender, EventArgs e)
@@ -232,6 +229,7 @@ namespace Pitta
             writer.SetDouble(WidthKey, ViewerSize.Width);
             writer.SetDouble(HeightKey, ViewerSize.Height);
             writer.SetBoolean(SmoothKey, SmoothScaling);
+            writer.SetInt32(SaveScaleKey, SaveScale);
             return base.Write(writer);
         }
 
@@ -241,6 +239,7 @@ namespace Pitta
             float height = reader.ItemExists(HeightKey) ? (float)reader.GetDouble(HeightKey) : DefaultHeight;
             SetViewerSize(new SizeF(width, height));
             SmoothScaling = reader.ItemExists(SmoothKey) && reader.GetBoolean(SmoothKey);
+            SaveScale = reader.ItemExists(SaveScaleKey) ? Math.Max(1, reader.GetInt32(SaveScaleKey)) : 1;
             return base.Read(reader);
         }
 

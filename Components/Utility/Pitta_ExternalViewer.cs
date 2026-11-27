@@ -165,11 +165,23 @@ namespace Pitta
                 var saveCommand = new Eto.Forms.Command { MenuText = "Save Image...", Shortcut = Eto.Forms.Keys.Control | Eto.Forms.Keys.S };
                 saveCommand.Executed += (sender, e) => SaveImage();
 
+                // Save size: whole-number enlargement with hard pixel edges
+                var saveSize = new Eto.Forms.ButtonMenuItem { Text = "Save Size" };
+                Eto.Forms.RadioMenuItem group = null;
+                foreach (int factor in ImageExport.SaveScales)
+                {
+                    int f = factor;
+                    var item = new Eto.Forms.RadioMenuItem(group) { Text = $"{f}×", Checked = f == 1 };
+                    item.Click += (s, e) => _saveScale = f;
+                    group = group ?? item;
+                    saveSize.Items.Add(item);
+                }
+
                 Menu = new Eto.Forms.MenuBar
                 {
                     Items =
                     {
-                        new Eto.Forms.ButtonMenuItem { Text = "&File", Items = { saveCommand } }
+                        new Eto.Forms.ButtonMenuItem { Text = "&File", Items = { saveCommand, saveSize } }
                     }
                 };
                 
@@ -272,14 +284,18 @@ namespace Pitta
                 
                 if (dialog.ShowDialog(this) == Eto.Forms.DialogResult.Ok)
                 {
-                    string ext = System.IO.Path.GetExtension(dialog.FileName).ToLower();
-                    Eto.Drawing.ImageFormat format = Eto.Drawing.ImageFormat.Png;
-                    if (ext == ".jpg" || ext == ".jpeg") format = Eto.Drawing.ImageFormat.Jpeg;
-                    else if (ext == ".bmp") format = Eto.Drawing.ImageFormat.Bitmap;
-                    
-                    _currentImage.Save(dialog.FileName, format);
+                    try
+                    {
+                        ImageExport.Save(_currentImage, dialog.FileName, _saveScale);
+                    }
+                    catch (Exception ex)
+                    {
+                        Rhino.UI.Dialogs.ShowMessage("Could not save the image: " + ex.Message, "External Viewer");
+                    }
                 }
             }
+
+            private int _saveScale = 1;
 
             public void UpdateImage(Eto.Drawing.Bitmap newImage)
             {

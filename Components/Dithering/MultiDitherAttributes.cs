@@ -76,6 +76,7 @@ namespace Pitta
                 DitherAlgorithm algorithm = Dither.EffectiveAlgorithm;
                 string text = algorithm.Category;
                 if (algorithm.UsesErrorDiffusion && Dither.LastSerpentine) text += " · serpentine";
+                if (Dither.LastMapping == Pitta.Algorithms.PaletteMapping.Ramp) text += " · ramp";
                 if (Dither.AlgorithmFromInput) text += " · from input";
                 return text;
             }
@@ -162,26 +163,31 @@ namespace Pitta
         /// <summary>Adds one menu item per algorithm, grouped by kind, with the canvas choice checked.</summary>
         internal static void FillAlgorithmMenu(Pitta_MultiDither owner, ToolStrip menu)
         {
-            string previousCategory = null;
-            for (int i = 0; i < DitherAlgorithms.All.Count; i++)
+            // Group by category in a fixed order; the list itself stays in Algorithm-input order
+            foreach (string category in DitherAlgorithms.CategoryOrder)
             {
-                int index = i;
-                DitherAlgorithm algorithm = DitherAlgorithms.All[i];
-
-                if (previousCategory != null && algorithm.Category != previousCategory)
-                    menu.Items.Add(new ToolStripSeparator());
-                previousCategory = algorithm.Category;
-
-                bool current = index == owner.SelectedIndex;
-                var item = new ToolStripMenuItem(algorithm.Name, null, (s, a) => owner.SetAlgorithm(index))
+                bool first = true;
+                for (int i = 0; i < DitherAlgorithms.All.Count; i++)
                 {
-                    Checked = current,
-                    ToolTipText = $"{algorithm.Category}: {algorithm.Description}",
-                };
-                if (current)
-                    item.Font = new Font(item.Font, FontStyle.Bold);
+                    int index = i;
+                    DitherAlgorithm algorithm = DitherAlgorithms.All[i];
+                    if (algorithm.Category != category) continue;
 
-                menu.Items.Add(item);
+                    if (first && menu.Items.Count > 0)
+                        menu.Items.Add(new ToolStripSeparator());
+                    first = false;
+
+                    bool current = index == owner.SelectedIndex;
+                    var item = new ToolStripMenuItem(algorithm.Name, null, (s, a) => owner.SetAlgorithm(index))
+                    {
+                        Checked = current,
+                        ToolTipText = $"{algorithm.Category}: {algorithm.Description}",
+                    };
+                    if (current)
+                        item.Font = new Font(item.Font, FontStyle.Bold);
+
+                    menu.Items.Add(item);
+                }
             }
 
             if (owner.AlgorithmFromInput)

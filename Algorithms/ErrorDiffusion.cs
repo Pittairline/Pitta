@@ -134,9 +134,11 @@ namespace Pitta.Algorithms
         /// Dithers a 32bpp bitmap to the given palette. Alpha is copied from the source.
         /// With <paramref name="serpentine"/>, every other row is processed right to left (with the
         /// kernel mirrored), which reduces the diagonal streaks error diffusion can produce.
+        /// With <see cref="PaletteMapping.Ramp"/>, brightness is dithered along the palette sorted dark to light.
         /// </summary>
-        public static Eto.Drawing.Bitmap Process(Eto.Drawing.Bitmap bmp, IList<Eto.Drawing.Color> palette, DiffusionKernel kernel, bool serpentine = false)
+        public static Eto.Drawing.Bitmap Process(Eto.Drawing.Bitmap bmp, IList<Eto.Drawing.Color> palette, DiffusionKernel kernel, bool serpentine = false, PaletteMapping mapping = PaletteMapping.Nearest)
         {
+            bool ramp = mapping == PaletteMapping.Ramp;
             Tap[] taps = GetTaps(kernel);
             var lookup = new PaletteLookup(palette);
 
@@ -169,6 +171,12 @@ namespace Pitta.Algorithms
                     for (int x = 0; x < w; x++)
                     {
                         int index = (y * srcStride) + (x * 4);
+                        if (ramp)
+                        {
+                            // Ramp mapping works on brightness only (kept in the red buffer)
+                            bufferR[y * w + x] = PaletteLookup.Luminance(srcValues[index + 2], srcValues[index + 1], srcValues[index]);
+                            continue;
+                        }
                         bufferB[y * w + x] = srcValues[index];
                         bufferG[y * w + x] = srcValues[index + 1];
                         bufferR[y * w + x] = srcValues[index + 2];
@@ -184,18 +192,29 @@ namespace Pitta.Algorithms
                     {
                         int x = reverse ? (w - 1 - i) : i;
                         int bufIdx = y * w + x;
-                        int r = ImagePipelineUtils.Clamp((int)Math.Round(bufferR[bufIdx]));
-                        int g = ImagePipelineUtils.Clamp((int)Math.Round(bufferG[bufIdx]));
-                        int b = ImagePipelineUtils.Clamp((int)Math.Round(bufferB[bufIdx]));
-
-                        int p = lookup.Nearest(r, g, b);
+                        int p;
+                        float errR, errG, errB;
+                        if (ramp)
+                        {
+                            int lum = ImagePipelineUtils.Clamp((int)Math.Round(bufferR[bufIdx]));
+                            p = lookup.NearestByLuminance(lum);
+                            errR = lum - lookup.L[p];
+                            errG = 0f;
+                            errB = 0f;
+                        }
+                        else
+                        {
+                            int r = ImagePipelineUtils.Clamp((int)Math.Round(bufferR[bufIdx]));
+                            int g = ImagePipelineUtils.Clamp((int)Math.Round(bufferG[bufIdx]));
+                            int b = ImagePipelineUtils.Clamp((int)Math.Round(bufferB[bufIdx]));
+                            p = lookup.Nearest(r, g, b);
+                            errR = r - lookup.R[p];
+                            errG = g - lookup.G[p];
+                            errB = b - lookup.B[p];
+                        }
                         byte newR = lookup.R[p];
                         byte newG = lookup.G[p];
                         byte newB = lookup.B[p];
-
-                        float errR = r - newR;
-                        float errG = g - newG;
-                        float errB = b - newB;
 
                         int srcIndex = (y * srcStride) + (x * 4);
                         int dstIndex = (y * dstStride) + (x * 4);

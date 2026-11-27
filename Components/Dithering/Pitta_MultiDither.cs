@@ -23,6 +23,7 @@ namespace Pitta
         private int _algorithmIndex;                                  // chosen on the canvas
         private readonly List<int> _inputAlgorithms = new List<int>(); // set by the Algorithm input in the last solution
         private bool _lastSerpentine;
+        private PaletteMapping _lastMapping = PaletteMapping.Nearest;
 
         public Pitta_MultiDither()
           : base("Multi Dither", "Dither",
@@ -53,6 +54,9 @@ namespace Pitta
         /// <summary>Serpentine setting of the last solution, for the canvas label.</summary>
         public bool LastSerpentine => _lastSerpentine;
 
+        /// <summary>Palette mapping of the last solution, for the canvas label.</summary>
+        public PaletteMapping LastMapping => _lastMapping;
+
         /// <summary>Selects an algorithm on the canvas (wrapping around at both ends) and recomputes. Undoable.</summary>
         public void SetAlgorithm(int index)
         {
@@ -74,9 +78,14 @@ namespace Pitta
             pManager.AddIntegerParameter("Level", "ByL", "Bayer only: size of the threshold matrix, 1 = 2x2 ... 4 = 16x16 (max 6). Right-click for presets", GH_ParamAccess.item, 2); // 4
             pManager.AddBooleanParameter("Serpentine", "Srp", "Error diffusion only: process every other row right to left, which reduces diagonal streaks", GH_ParamAccess.item, false); // 5
             pManager.AddIntegerParameter("Algorithm", "Alg", "Optional. Overrides the algorithm chosen on the component. Right-click for the list; a list of values dithers with each", GH_ParamAccess.item); // 6
+            pManager.AddIntegerParameter("Mapping", "Map", "How colours map onto the palette: 0 = Nearest colour, 1 = Ramp (palette sorted dark to light, brightness dithered along it; best for colourful palettes on grey images). Right-click for options", GH_ParamAccess.item, 0); // 7
 
             pManager[2].Optional = true;
             pManager[6].Optional = true;
+
+            var mapping = (Param_Integer)pManager[7];
+            mapping.AddNamedValue("Nearest", (int)PaletteMapping.Nearest);
+            mapping.AddNamedValue("Ramp", (int)PaletteMapping.Ramp);
 
             var level = (Param_Integer)pManager[4];
             level.AddNamedValue("2x2", 1);
@@ -121,6 +130,16 @@ namespace Pitta
             DA.GetData(5, ref serpentine);
             _lastSerpentine = serpentine;
 
+            int mappingValue = 0;
+            DA.GetData(7, ref mappingValue);
+            if (mappingValue != (int)PaletteMapping.Nearest && mappingValue != (int)PaletteMapping.Ramp)
+            {
+                AddRuntimeMessage(GH_RuntimeMessageLevel.Error, "Mapping must be 0 (Nearest) or 1 (Ramp).");
+                return;
+            }
+            var mapping = (PaletteMapping)mappingValue;
+            _lastMapping = mapping;
+
             bool run = false;
             DA.GetData(0, ref run);
             if (!run)
@@ -162,9 +181,7 @@ namespace Pitta
             Eto.Drawing.Bitmap dithered;
             using (Eto.Drawing.Bitmap scaledBmp = ImagePipelineUtils.ScaleBitmap(inputBmp, scale))
             {
-                dithered = algorithm.IsOrdered
-                    ? Bayer.ProcessBayerDitheringEto(scaledBmp, 1 << bayerLevel, palette)
-                    : ErrorDiffusion.Process(scaledBmp, palette, algorithm.Kernel, serpentine);
+                dithered = DitherAlgorithms.Apply(algorithm, scaledBmp, palette, 1 << bayerLevel, serpentine, mapping);
             }
 
             SetImageOutput(DA, 0, dithered);

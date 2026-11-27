@@ -8,8 +8,9 @@ namespace Pitta.Algorithms
 {
     public static class Bayer
     {
-        public static Eto.Drawing.Bitmap ProcessBayerDitheringEto(Eto.Drawing.Bitmap bmp, int dim, List<Eto.Drawing.Color> palette)
+        public static Eto.Drawing.Bitmap ProcessBayerDitheringEto(Eto.Drawing.Bitmap bmp, int dim, List<Eto.Drawing.Color> palette, PaletteMapping mapping = PaletteMapping.Nearest)
         {
+            bool ramp = mapping == PaletteMapping.Ramp;
             int[,] bayer = GenerateBayerMatrix(dim);
             float nSquared = dim * dim;
             var lookup = new PaletteLookup(palette);
@@ -60,12 +61,21 @@ namespace Pitta.Algorithms
                         // Apply ordered dithering shift
                         float threshold = thresholds[y % dim, x % dim] * spread;
 
-                        int newR = ImagePipelineUtils.Clamp((int)(r + threshold));
-                        int newG = ImagePipelineUtils.Clamp((int)(g + threshold));
-                        int newB = ImagePipelineUtils.Clamp((int)(b + threshold));
-
-                        // Find closest color in the palette
-                        int p = lookup.Nearest(newR, newG, newB);
+                        // Find closest color in the palette (by RGB, or by brightness for Ramp mapping)
+                        int p;
+                        if (ramp)
+                        {
+                            // Matrix cell as a threshold in (0, 1), centred in its step
+                            float t = thresholds[y % dim, x % dim] + 0.5f + (0.5f / nSquared);
+                            p = lookup.RampPick(PaletteLookup.Luminance(r, g, b), t);
+                        }
+                        else
+                        {
+                            int newR = ImagePipelineUtils.Clamp((int)(r + threshold));
+                            int newG = ImagePipelineUtils.Clamp((int)(g + threshold));
+                            int newB = ImagePipelineUtils.Clamp((int)(b + threshold));
+                            p = lookup.Nearest(newR, newG, newB);
+                        }
 
                         int dstIndex = (y * dstStride) + (x * 4);
                         dstValues[dstIndex] = lookup.B[p];       // Write Blue to Index 0
