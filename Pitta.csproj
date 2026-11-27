@@ -26,7 +26,13 @@
     <Company>Luis Pitterlein</Company>
     <Description>Image-to-plot toolkit for Grasshopper: dithering, halftoning, image sampling, pen-plotter path optimisation and G-code export.</Description>
     <RepositoryUrl>https://github.com/Pittairline/Pitta</RepositoryUrl>
-    <BaseOutputPath>C:\Users\luis\AppData\Roaming\Grasshopper\Libraries</BaseOutputPath>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)' == 'Debug' and '$(APPDATA)' != ''">
+    <!-- Debug builds go straight into Grasshopper's Libraries folder, so a Rhino restart loads them.
+         Release builds (used for the Yak package) stay in bin\Release, where Grasshopper never
+         sees them, so the two builds can't be loaded side by side. -->
+    <BaseOutputPath>$(APPDATA)\Grasshopper\Libraries</BaseOutputPath>
   </PropertyGroup>
 
   <ItemGroup>
