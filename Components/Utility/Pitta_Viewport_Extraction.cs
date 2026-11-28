@@ -32,7 +32,7 @@ namespace Pitta
 
         public Pitta_Viewport_Extraction()
           : base("Extract Viewport Image", "ExtractView",
-              "Captures a Rhino viewport at full resolution: as displayed, in a lo-fi look (1-Bit, Photocopy, Blueprint, Phosphor, CGA, Heat, Riso) or in any display mode, without changing the viewport. Also outputs depth and line passes and the palette and algorithm that suit the look. Live recaptures while the view changes.",
+              "Captures a Rhino viewport at full resolution: as displayed, in a lo-fi look (1-Bit, Photocopy, Blueprint, Phosphor, CGA, Heat, Riso) or in any display mode, without changing the viewport. Also outputs depth and line passes and the palette and algorithm that suit the look. Live recaptures while the view changes; Trigger captures every frame of a slider animation.",
               "Pitta", "Utility")
         {
             _monitor = new LiveCaptureMonitor(this);
@@ -76,8 +76,12 @@ namespace Pitta
             pManager.AddColourParameter("Edges", "Edg", "Optional: edge and curve colour, overriding the look", GH_ParamAccess.item); // 5
             pManager.AddIntegerParameter("Edge Width", "EW", "Optional: edge and curve thickness in pixels, overriding the look", GH_ParamAccess.item); // 6
             pManager.AddBooleanParameter("Shadows", "Sh", "Optional: shadows on or off, overriding the look", GH_ParamAccess.item); // 7
+            pManager.AddGenericParameter("Trigger", "Trg",
+                "Optional: connect anything that changes per frame, e.g. the animation slider or the animated geometry. " +
+                "While connected, every recompute captures (also with Run off), and Grasshopper finishes that geometry before the capture, " +
+                "so each animation frame shows the current state", GH_ParamAccess.tree); // 8
 
-            for (int i = 1; i < 8; i++)
+            for (int i = 1; i < 9; i++)
                 pManager[i].Optional = true;
         }
 
@@ -100,6 +104,9 @@ namespace Pitta
             DA.GetData(1, ref viewportName);
             DA.GetData(2, ref live);
             _live = live;
+
+            // A connected Trigger captures on every recompute (its data is only used to order the solution)
+            bool triggered = Params.Input[8].SourceCount > 0 || !Params.Input[8].VolatileData.IsEmpty;
 
             var overrides = new CaptureOverrides { DocumentLights = _documentLights };
             Color colour = Color.Empty;
@@ -143,7 +150,7 @@ namespace Pitta
             else if (_preview.IsShown)
                 _preview.Hide();
 
-            if (run || live)
+            if (run || live || triggered)
             {
                 DisplayPipelineAttributes attributes = ViewportCapture.BuildAttributes(_style, overrides, view.ActiveViewport);
                 Bitmap image = ViewportCapture.CaptureImage(view, attributes, OnPingDocument(), hideAxes: !_style.IsDisplayed);
@@ -160,7 +167,7 @@ namespace Pitta
             }
             else if (_image == null)
             {
-                AddRuntimeMessage(GH_RuntimeMessageLevel.Remark, "Press Run or switch Live on to capture.");
+                AddRuntimeMessage(GH_RuntimeMessageLevel.Remark, "Press Run, switch Live on or connect a Trigger to capture.");
             }
 
             if (_image != null) SetImageOutput(DA, 0, _image);
