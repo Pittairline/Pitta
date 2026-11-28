@@ -5,18 +5,38 @@ version: $version
 authors:
 - Luis Pitterlein
 description: >
-  Image-to-plot toolkit for Grasshopper. Load, sample and dither images
-  (Bayer, Floyd-Steinberg, Atkinson, Jarvis-Judice-Ninke), create halftone
-  geometry, turn images into pen-plotter strokes, optimise the drawing path
-  and export G-code. Also contains experimental tools for casting draft
-  analysis, fast marching and streamlines on surfaces.
-  Beta release - feedback and contact: luis@pitterlein.de
+  Ditherpunk and image-to-plot toolkit for Grasshopper. Capture Rhino
+  viewports in lo-fi looks (1-Bit, Photocopy, Blueprint, Phosphor, CGA,
+  Heat, Riso) with depth and line passes, shape them with Tone, Composite
+  and Depth Fog, and dither them onto preset or custom palettes with 15
+  algorithms: error diffusion (Floyd-Steinberg, Atkinson,
+  Jarvis-Judice-Ninke, Stucki, Burkes, Sierra), Bayer, blue noise,
+  clustered dot, scanlines, hatching and more.
+
+  Preview results on the canvas or in a separate window, save them with
+  crisp enlarged pixels, and record animations frame by frame with Save
+  Sequence. For pen plotters: halftone geometry, dithered images as
+  strokes, path optimisation and G-code export. Also contains
+  experimental tools for casting draft analysis, fast marching and
+  streamlines on surfaces.
+
+  Named after the pitta, a small bird that wears more colours than most
+  palettes in here.
+
+  Windows only for now - feedback and contact: luis@pitterlein.de
 url: https://github.com/Pittairline/Pitta
 icon: icon.png
 keywords:
 - dithering
+- ditherpunk
+- lofi
+- retro
+- palette
 - halftone
 - image
+- viewport
+- visualization
+- animation
 - plotter
 - penplotter
 - gcode
