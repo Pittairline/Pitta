@@ -195,18 +195,105 @@ namespace Pitta
             }
         }
 
-        /// <summary>Line pass: edges and outlines as black lines on white.</summary>
-        public static Bitmap CaptureLines(RhinoView view, int edgeWidth)
+        /// <summary>
+        /// Line pass: visible edges and outlines as black lines on white, hidden lines removed.
+        /// </summary>
+        /// <remarks>
+        /// Only a viewport that is really in Technical mode removes hidden lines and draws silhouettes;
+        /// a capture with (a copy of) Technical's settings draws every edge, X-ray style. So the viewport
+        /// is switched to Technical for the capture and back straight after (no display mode is created
+        /// or changed), and the line settings are applied to that one frame through a display hook.
+        /// Technical mode still shades the white surfaces, so the result is thresholded: dark lines
+        /// stay black, everything else turns white.
+        /// </remarks>
+        public static Bitmap CaptureLines(RhinoView view, int edgeWidth, GH_Document ghDocument)
         {
             DisplayModeDescription technical = DisplayModeDescription.GetDisplayMode(DisplayModeDescription.TechId);
             if (technical == null) return null;
-            DisplayPipelineAttributes a = technical.DisplayAttributes;
-            DisplayTweaks.CleanView(a);
-            a.SetFill(Color.White);
-            DisplayTweaks.ObjectColour(a, Color.White);
-            DisplayTweaks.Shadows(a, false, Color.White);
-            DisplayTweaks.Edges(a, Color.Black, Math.Max(1, edgeWidth));
-            return Capture(view, view.ActiveViewport.Size, a, true);
+
+            RhinoViewport viewport = view.ActiveViewport;
+            Guid viewportId = viewport.Id;
+            int width = Math.Max(1, edgeWidth);
+            void Configure(object sender, CalculateBoundingBoxEventArgs e)
+            {
+                if (e.Viewport == null || e.Viewport.Id != viewportId) return;
+                DisplayPipelineAttributes a = e.Display.DisplayPipelineAttributes;
+                if (a == null) return;
+                DisplayTweaks.CleanView(a);
+                a.SetFill(Color.White);
+                DisplayTweaks.ObjectColour(a, Color.White);
+                DisplayTweaks.Finish(a, shine: 0, unlit: true);
+                DisplayTweaks.Lighting(a, "None");
+                DisplayTweaks.Shadows(a, false, Color.White);
+                DisplayTweaks.Edges(a, Color.Black, width);
+            }
+
+            DisplayModeDescription originalMode = viewport.DisplayMode;
+            bool axes = viewport.WorldAxesVisible;
+            Color previewNormal = Color.Empty, previewSelected = Color.Empty;
+            if (ghDocument != null)
+            {
+                previewNormal = ghDocument.PreviewColour;
+                previewSelected = ghDocument.PreviewColourSelected;
+            }
+
+            DisplayPipeline.CalculateBoundingBox += Configure;
+            try
+            {
+                viewport.DisplayMode = technical;
+                viewport.WorldAxesVisible = false;
+                if (ghDocument != null)
+                {
+                    ghDocument.PreviewColour = Color.White;
+                    ghDocument.PreviewColourSelected = Color.White;
+                }
+                using (Bitmap raw = view.CaptureToBitmap(viewport.Size))
+                    return raw == null ? null : ToLines(raw);
+            }
+            finally
+            {
+                DisplayPipeline.CalculateBoundingBox -= Configure;
+                if (viewport.DisplayMode.Id != originalMode.Id) viewport.DisplayMode = originalMode;
+                viewport.WorldAxesVisible = axes;
+                if (ghDocument != null)
+                {
+                    ghDocument.PreviewColour = previewNormal;
+                    ghDocument.PreviewColourSelected = previewSelected;
+                }
+            }
+        }
+
+        /// <summary>Dark pixels (the lines) become black, light ones white, with a short soft ramp for anti-aliasing.</summary>
+        private static Bitmap ToLines(Bitmap raw)
+        {
+            const int black = 32, white = 80;
+            int w = raw.Width, h = raw.Height;
+            var lines = new Bitmap(w, h, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+            var rect = new Rectangle(0, 0, w, h);
+            System.Drawing.Imaging.BitmapData src = raw.LockBits(rect, System.Drawing.Imaging.ImageLockMode.ReadOnly, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+            System.Drawing.Imaging.BitmapData dst = lines.LockBits(rect, System.Drawing.Imaging.ImageLockMode.WriteOnly, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+            try
+            {
+                var row = new byte[w * 4];
+                for (int y = 0; y < h; y++)
+                {
+                    System.Runtime.InteropServices.Marshal.Copy(IntPtr.Add(src.Scan0, y * src.Stride), row, 0, row.Length);
+                    for (int i = 0; i < row.Length; i += 4)
+                    {
+                        int l = Algorithms.PaletteLookup.Luminance(row[i + 2], row[i + 1], row[i]);
+                        byte v = l <= black ? (byte)0 : l >= white ? (byte)255 : (byte)((l - black) * 255 / (white - black));
+                        row[i] = row[i + 1] = row[i + 2] = v;
+                        row[i + 3] = 255;
+                    }
+                    System.Runtime.InteropServices.Marshal.Copy(row, 0, IntPtr.Add(dst.Scan0, y * dst.Stride), row.Length);
+                }
+            }
+            finally
+            {
+                raw.UnlockBits(src);
+                lines.UnlockBits(dst);
+            }
+            return lines;
         }
     }
 }

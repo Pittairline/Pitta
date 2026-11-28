@@ -162,7 +162,7 @@ namespace Pitta
                 _image = image;
                 _depth = Params.Output[1].Recipients.Count > 0 ? ViewportCapture.CaptureDepth(view) : null;
                 _lines = Params.Output[2].Recipients.Count > 0
-                    ? ViewportCapture.CaptureLines(view, overrides.EdgeWidth ?? (attributes?.SurfaceEdgeThickness ?? 2))
+                    ? ViewportCapture.CaptureLines(view, overrides.EdgeWidth ?? (attributes?.SurfaceEdgeThickness ?? 2), OnPingDocument())
                     : null;
             }
             else if (_image == null)
