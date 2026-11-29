@@ -22,7 +22,8 @@ namespace Pitta
         /// </summary>
         protected override void RegisterInputParams(GH_Component.GH_InputParamManager pManager)
         {
-            pManager.AddTextParameter("File Path", "Path", "Path to the image file to load", GH_ParamAccess.item);
+            pManager.AddTextParameter("File Path", "Path",
+                "Path to the image file to load. A relative path (e.g. images\\photo.png) is read from the folder of this Grasshopper file", GH_ParamAccess.item);
         }
 
         /// <summary>
@@ -39,9 +40,15 @@ namespace Pitta
         /// <param name="DA">The DA object is used to retrieve from inputs and store in outputs.</param>
         protected override void SolveInstance(IGH_DataAccess DA)
         {
-            string path = string.Empty;
-            if (!DA.GetData(0, ref path)) return;
+            string typed = string.Empty;
+            if (!DA.GetData(0, ref typed)) return;
 
+            string path = DocumentPaths.Resolve(this, typed, out string problem);
+            if (path == null)
+            {
+                AddRuntimeMessage(GH_RuntimeMessageLevel.Error, problem);
+                return;
+            }
             if (!File.Exists(path))
             {
                 AddRuntimeMessage(GH_RuntimeMessageLevel.Error, $"File does not exist: {path}");

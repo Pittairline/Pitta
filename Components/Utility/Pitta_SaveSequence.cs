@@ -41,7 +41,8 @@ namespace Pitta
         protected override void RegisterInputParams(GH_Component.GH_InputParamManager pManager)
         {
             pManager.AddGenericParameter("Image", "Img", "The image to save (Eto or System.Drawing bitmap)", GH_ParamAccess.item); // 0
-            pManager.AddTextParameter("Folder", "Dir", "Folder for the frames; created if it does not exist. Another folder starts a new sequence at 0000", GH_ParamAccess.item); // 1
+            pManager.AddTextParameter("Folder", "Dir",
+                "Folder for the frames; created if it does not exist. A relative path (e.g. frames) is placed next to this Grasshopper file. Another folder starts a new sequence at 0000", GH_ParamAccess.item); // 1
             pManager.AddTextParameter("Name", "Name", "File name before the frame number. Another name starts a new sequence at 0000", GH_ParamAccess.item, "frame"); // 2
             pManager.AddBooleanParameter("Record", "Rec", "Saves each new image while true. Use a toggle", GH_ParamAccess.item, false); // 3
             pManager.AddBooleanParameter("Reset", "Rst",
@@ -81,6 +82,12 @@ namespace Pitta
             bool numbered = DA.GetData(5, ref frame);
             DA.GetData(6, ref scale);
 
+            folder = DocumentPaths.Resolve(this, folder, out string problem);
+            if (folder == null)
+            {
+                AddRuntimeMessage(GH_RuntimeMessageLevel.Error, problem);
+                return;
+            }
             _folder = folder;
             name = CleanName(name);
             if (scale < 1)
