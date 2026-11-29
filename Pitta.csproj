@@ -96,6 +96,8 @@
     <ItemGroup>
       <YakPackagesToDelete Include="$(OutputPath)\*.yak;$(OutputPath)\**\manifest.yml" />
       <YakTargetFramework Include="$(TargetFrameworks)" />
+      <!-- Example definitions, their scene and images; installed next to the plug-in -->
+      <YakExampleFile Include="$(MSBuildProjectDirectory)\Examples\**\*" />
     </ItemGroup>
 
     <Delete Files="@(YakPackagesToDelete)" />
@@ -104,6 +106,7 @@
     <Copy SourceFiles="@(YakTargetFramework->'$(OutputPath)%(Identity)\$(AssemblyName)$(TargetExt)')" DestinationFiles="@(YakTargetFramework->'$(YakStageDir)%(Identity)\$(AssemblyName)$(TargetExt)')" Condition="$(BuildYakPackage) == 'True'" />
     <Copy SourceFiles="$(MSBuildProjectDirectory)\manifest.yml" DestinationFolder="$(YakStageDir)" Condition="$(BuildYakPackage) == 'True'" />
     <Copy SourceFiles="$(MSBuildProjectDirectory)\Icons\Plugin64.png" DestinationFiles="$(YakStageDir)icon.png" Condition="$(BuildYakPackage) == 'True'" />
+    <Copy SourceFiles="@(YakExampleFile)" DestinationFiles="@(YakExampleFile->'$(YakStageDir)Examples\%(RecursiveDir)%(Filename)%(Extension)')" Condition="$(BuildYakPackage) == 'True'" />
 
     <Exec Command="&quot;$(YakExecutable)&quot; build --platform $(YakPlatform) --version $(Version)" WorkingDirectory="$(YakStageDir)" Condition="$(BuildYakPackage) == 'True'" />
 
